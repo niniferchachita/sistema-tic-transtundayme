@@ -8,8 +8,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
-        * { box-sizing: border-box; font-family: Arial, sans-serif; }
+- { box-sizing: border-box; font-family: Arial, sans-serif; }
         body { margin: 0; padding: 12px; background: #f3f4f6; color: #111827; }
         .hidden { display: none !important; }
         #vista-login { position: fixed; inset: 0; background: #e5e7eb; display: flex; justify-content: center; align-items: center; z-index: 100; }
@@ -32,6 +33,7 @@
         .panel-tabla { flex: 1; background: #fff; border: 1px solid #111827; border-radius: 8px; padding: 10px; overflow-x: auto; min-width: 0; max-height: calc(100vh - 170px); overflow-y: auto; }
         label { display: block; font-size: 11px; font-weight: bold; margin-top: 7px; color: #1e293b; }
         input[type="text"], input[type="password"], input[type="number"], input[type="file"], select, textarea { width: 100%; padding: 6px 7px; margin-top: 2px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; background: #fff; }
+        input[readonly], textarea[readonly] { background: #e5e7eb !important; color: #374151; cursor: not-allowed; }
         textarea { resize: vertical; min-height: 52px; }
         .btn { padding: 7px 11px; border: none; border-radius: 5px; color: #fff; font-weight: bold; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
         .btn:hover { opacity: 0.9; }
@@ -61,6 +63,8 @@
         .bandeja-pendientes { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
         .bandeja-pendientes h4 { margin: 0 0 6px; font-size: 12px; color: #92400e; }
         .sol-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff; border: 1px solid #fde68a; border-radius: 5px; padding: 6px 8px; margin-top: 5px; font-size: 11.5px; flex-wrap: wrap; }
+        .qr-equipo-box { margin-top: 10px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; text-align: center; }
+        .qr-equipo-box > div:first-child { display: inline-block; }
 
         @media (max-width: 900px) { .grid-menu { grid-template-columns: repeat(2, 1fr); } .layout-modulo { flex-direction: column; } .panel-form { width: 100%; max-height: none; } }
     </style>
@@ -159,6 +163,11 @@
                     <label>Foto Real del Equipo</label><input type="file" id="eq-foto" accept="image/*" onchange="leerFoto(event, 'eqNueva')">
                     <button type="submit" class="btn btn-full" style="background:#1e40af;">💾 Guardar Nuevo Ítem</button>
                 </form>
+                <div id="qr-equipo-generado-box" class="qr-equipo-box hidden">
+                    <div style="font-size:11px; font-weight:bold; color:#1e40af; margin-bottom:6px;">📱 CÓDIGO QR DE MANTENIMIENTO</div>
+                    <div id="qr-equipo-canvas"></div>
+                    <div id="qr-equipo-caption" style="font-size:10.5px; color:#334155; margin-top:6px; word-break:break-all;"></div>
+                </div>
             </div>
             <div class="panel-tabla">
                 <div class="search-bar">
@@ -498,11 +507,9 @@
 <script>
 // =========================================================================
 // BASE DE DATOS GRATIS EN LA NUBE (SUPABASE)
-// Pega aquí tu URL y ANON KEY de Supabase para que las solicitudes de
-// usuarios lleguen en tiempo real a tu navegador desde cualquier lugar.
 // =========================================================================
-const SUPABASE_URL = "";
-const SUPABASE_ANON_KEY = "";
+const SUPABASE_URL = "https://yghrrtetuscmtnepfphn.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_S7sekUwDpC0oC_e9EISQPQ_ap1PJYTM";
 const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 const HOY = () => { const d = new Date(); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; };
@@ -525,15 +532,68 @@ const guardarDB = () => localStorage.setItem("tic_sistema_completo", JSON.string
 let userActivo = null, sel = { eq:null, sw:null, mt:null, sum:null, cr:null, insp:null, acc:null, cam:null };
 let fotosTemp = { eqNueva: "", eqEd: "" };
 
-// Detectar si el enlace es para usuarios (?solicitud=1 o #solicitud)
-const esModoSolicitudUsuario = () => new URLSearchParams(window.location.search).get("solicitud") === "1" || window.location.hash === "#solicitud";
+// ==================== CÓDIGO QR POR EQUIPO Y BLOQUEO AL ESCANEAR ====================
+function construirLinkQREquipo(eq) {
+    const base = window.location.href.split("?")[0].split("#")[0];
+    const resp = [eq.responsable, eq.responsable_2, eq.responsable_3].filter(Boolean).join(" / ");
+    const params = new URLSearchParams({
+        solicitud: "1",
+        codigo: eq.codigo_generado || "",
+        responsable: resp
+    });
+    return `${base}?${params.toString()}`;
+}
+
+function mostrarQREquipoGenerado(eq) {
+    const box = document.getElementById("qr-equipo-generado-box");
+    const target = document.getElementById("qr-equipo-canvas");
+    const cap = document.getElementById("qr-equipo-caption");
+    if (!box || !target || !eq || typeof QRCode === "undefined") return;
+    const link = construirLinkQREquipo(eq);
+    target.innerHTML = "";
+    new QRCode(target, { text: link, width: 120, height: 120, correctLevel: QRCode.CorrectLevel.M });
+    cap.textContent = `${eq.codigo_generado} — ${[eq.responsable, eq.responsable_2, eq.responsable_3].filter(Boolean).join(" / ")}`;
+    box.classList.remove("hidden");
+}
+
+function bloquearCampoSoloLectura(inputEl) {
+    if (!inputEl) return;
+    inputEl.readOnly = true;
+    inputEl.setAttribute("readonly", "readonly");
+    inputEl.onkeydown = (e) => e.preventDefault();
+}
+
+function aplicarModoQRUsuario() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("solicitud") !== "1" && window.location.hash !== "#solicitud") return false;
+
+    document.getElementById("vista-login").classList.add("hidden");
+    document.getElementById("vista-app").classList.add("hidden");
+    document.getElementById("vista-solicitud-usuario").classList.remove("hidden");
+
+    const codParam = (params.get("codigo") || params.get("cod") || "").trim().toUpperCase();
+    const respParam = (params.get("responsable") || params.get("resp") || "").trim().toUpperCase();
+
+    const inpCod = document.getElementById("sol-codigo");
+    const inpResp = document.getElementById("sol-responsable");
+    const inpRazon = document.getElementById("sol-razon");
+
+    if (codParam) inpCod.value = codParam;
+    if (respParam) inpResp.value = respParam;
+
+    bloquearCampoSoloLectura(inpCod);
+    bloquearCampoSoloLectura(inpResp);
+
+    if (inpRazon) {
+        inpRazon.readOnly = false;
+        inpRazon.removeAttribute("readonly");
+        inpRazon.focus();
+    }
+    return true;
+}
 
 window.addEventListener("DOMContentLoaded", () => {
-    if (esModoSolicitudUsuario()) {
-        document.getElementById("vista-login").classList.add("hidden");
-        document.getElementById("vista-app").classList.add("hidden");
-        document.getElementById("vista-solicitud-usuario").classList.remove("hidden");
-    }
+    aplicarModoQRUsuario();
 });
 
 // ==================== SOLICITUDES DE USUARIOS ====================
@@ -555,7 +615,7 @@ async function enviarSolicitudUsuario(e) {
         guardarDB();
     }
 
-    document.getElementById("form-solicitud-usuario").reset();
+    document.getElementById("sol-razon").value = "";
     okBox.textContent = "✅ Solicitud enviada correctamente. El área de Sistemas la revisará y procederá con el mantenimiento.";
     okBox.classList.remove("hidden");
 }
@@ -717,14 +777,14 @@ function registrarEquipo(e) {
     const g = k => document.getElementById("eq-"+k).value.trim().toUpperCase();
     if (DB.equipos.some(x => x.numero_equipo === g("numero_equipo"))) return alert("Número de equipo duplicado.");
     const eq = { id: Date.now(), fecha_factura:g("fecha_factura"), fecha_entrega:g("fecha_entrega"), detalle:g("detalle"), marca:g("marca"), modelo:g("modelo"), material:g("material"), color:g("color"), estado:g("estado")||"OPERATIVO", area:g("area"), responsable:g("responsable"), area_2:g("area_2"), responsable_2:g("responsable_2"), area_3:g("area_3"), responsable_3:g("responsable_3"), serie:g("serie"), numero_equipo:g("numero_equipo"), tipo_entrega:document.getElementById("eq-tipo_entrega").value, codigo_generado:calcCod(g("detalle"),g("numero_equipo"),g("area"),g("serie")), foto:fotosTemp.eqNueva };
-    DB.equipos.unshift(eq); guardarDB(); document.getElementById("form-equipo").reset(); document.getElementById("eq-estado").value="OPERATIVO"; fotosTemp.eqNueva=""; renderEquipos(); alert("Equipo registrado.");
+    DB.equipos.unshift(eq); guardarDB(); document.getElementById("form-equipo").reset(); document.getElementById("eq-estado").value="OPERATIVO"; fotosTemp.eqNueva=""; renderEquipos(); mostrarQREquipoGenerado(eq); alert("Equipo registrado y código QR generado.");
 }
 function renderEquipos() {
     const q = document.getElementById("buscar-eq").value.trim().toUpperCase(), f = document.getElementById("filtro-estado-eq").value, tb = document.getElementById("tbody-equipos");
     tb.innerHTML = "";
     DB.equipos.filter(x => (f==="BAJA"?x.estado==="BAJA":x.estado!=="BAJA") && (!q || JSON.stringify(x).toUpperCase().includes(q))).forEach((eq, i) => {
         const tr = document.createElement("tr"); if (eq.id===sel.eq) tr.classList.add("selected");
-        tr.onclick = () => { sel.eq = eq.id; renderEquipos(); };
+        tr.onclick = () => { sel.eq = eq.id; renderEquipos(); mostrarQREquipoGenerado(eq); };
         tr.innerHTML = `<td>${i+1}</td><td>${eq.fecha_factura}</td><td>${eq.fecha_entrega}</td><td>${eq.detalle}</td><td>${eq.marca}</td><td>${eq.modelo}</td><td>${eq.color}</td><td>${eq.estado}</td><td>${[eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ")}</td><td>${[eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(" / ")}</td><td>${eq.serie}</td><td>${eq.numero_equipo}</td><td><b>${eq.codigo_generado}</b></td>`;
         tb.appendChild(tr);
     });
@@ -739,7 +799,7 @@ function guardarEdicionEquipo() {
     const eq = DB.equipos.find(x => x.id===Number(document.getElementById("ed-id").value)); if (!eq) return;
     ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo"].forEach(k => eq[k] = document.getElementById("ed-"+k).value.trim().toUpperCase());
     eq.tipo_entrega = document.getElementById("ed-tipo_entrega").value; eq.codigo_generado = calcCod(eq.detalle,eq.numero_equipo,eq.area,eq.serie); eq.foto = fotosTemp.eqEd;
-    guardarDB(); cerrarModales(); renderEquipos();
+    guardarDB(); cerrarModales(); renderEquipos(); mostrarQREquipoGenerado(eq);
 }
 function darBajaEquipo() { const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo."); if (confirm(`¿Dar de baja ${eq.numero_equipo}?`)) { eq.estado="BAJA"; guardarDB(); renderEquipos(); } }
 function pdfActaEquipo() {
