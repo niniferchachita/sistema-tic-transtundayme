@@ -159,7 +159,12 @@
                     <label>Serie del Producto *</label><input type="text" id="eq-serie" required>
                     <label>Número de Equipo *</label><input type="text" id="eq-numero_equipo" required placeholder="TT0001">
                     <label>Tipo de Entrega *</label>
-                    <select id="eq-tipo_entrega"><option>ASIGNACIÓN COMPARTIDA</option><option>PRÉSTAMO</option><option>RENOVACIÓN</option><option>ASIGNACIÓN</option></select>
+                    <select id="eq-tipo_entrega">
+    <option>ASIGNACIÓN COMPARTIDA</option>
+    <option>ASIGNACIÓN</option>
+    <option>PRÉSTAMO</option>
+    <option>RENOVACIÓN</option>
+</select>
                     <label>Foto Real del Equipo</label><input type="file" id="eq-foto" accept="image/*" onchange="leerFoto(event, 'eqNueva')">
                     <button type="submit" class="btn btn-full" style="background:#1e40af;">💾 Guardar Nuevo Ítem</button>
                 </form>
@@ -498,7 +503,12 @@
     <label>Responsable 3</label><input type="text" id="ed-responsable_3">
     <label>Serie *</label><input type="text" id="ed-serie">
     <label>N° Equipo *</label><input type="text" id="ed-numero_equipo">
-    <label>Tipo Entrega</label><select id="ed-tipo_entrega"><option>ASIGNACIÓN COMPARTIDA</option><option>PRÉSTAMO</option><option>RENOVACIÓN</option><option>ASIGNACIÓN</option></select>
+    <select id="ed-tipo_entrega">
+    <option>ASIGNACIÓN COMPARTIDA</option>
+    <option>ASIGNACIÓN</option>
+    <option>PRÉSTAMO</option>
+    <option>RENOVACIÓN</option>
+</select>
     <label>Cambiar Foto</label><input type="file" accept="image/*" onchange="leerFoto(event, 'eqEd')">
     <button class="btn btn-full" style="background:#0284c7;" onclick="guardarEdicionEquipo()">💾 Guardar Cambios</button>
     <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cancelar</button>
@@ -833,14 +843,14 @@ function pdfActaEquipo() {
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
     dibujarHeaderPDF(doc, "ACTA DE ENTREGA DE EQUIPO", true, "REG-B-TIC-002", "2");
 
-    const t = eq.tipo_entrega || "";
-    const chkAsig = t.includes("ASIGNACIÓN") && !t.includes("COMPARTIDA") ? "X" : " ";
+const t = eq.tipo_entrega || "";
+    const chkAsig = t.includes("ASIGNACIÓN") ? "X" : " ";
     const chkPres = t.includes("PRÉSTAMO") ? "X" : " ";
     const chkRen = t.includes("RENOVACIÓN") ? "X" : " ";
-    const chkOtra = (chkAsig===" " && chkPres===" " && chkRen===" ") ? "X" : " ";
+    const chkOtra = (chkAsig === " " && chkPres === " " && chkRen === " ") ? "X" : " ";
 
     doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
-    doc.text(`Tipo entrega:   Asignación (${chkAsig})     Préstamo (${chkPres})     Renovación (${chkRen})     Otra (${chkOtra}) ${chkOtra==="X" ? t : ""}`, 30, 98);
+    doc.text(`Tipo entrega:   Asignación (${chkAsig})     Préstamo (${chkPres})     Renovación (${chkRen})     Otra (${chkOtra}) ${t === "ASIGNACIÓN COMPARTIDA" ? "(COMPARTIDA)" : (chkOtra === "X" ? t : "")}`, 30, 98);
 
     const resps = [eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(", ");
     const areas = [eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ");
