@@ -1028,124 +1028,98 @@ function pdfMaintIndividual() {
     const reqTexto = m.razon || "";
     const procTexto = m.desc || "";
     const obsTexto = m.obs_user || "";
+    const esPrev = (m.tipo || "").toUpperCase().includes("PREVENTIVO");
+    const esCorr = (m.tipo || "").toUpperCase().includes("CORRECTIVO");
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.text(`FECHA: ${m.fecha}`, 30, 98);
-    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 330, 98);
+    doc.text(`FECHA: ${m.fecha || ""}`, 30, 98);
+    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 335, 98);
 
     // 1. DATOS USUARIO SOLICITANTE
     doc.autoTable({
-        startY: 108,
+        startY: 106,
         margin: { left: 30, right: 30 },
         theme: "grid",
         styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
-        head: [["DATOS USUARIO SOLICITANTE", ""]],
         body: [
-            [`NOMBRE: ${m.solicitante || ""}`, `DEPARTAMENTO: ${depto}`]
+            [{ content: "DATOS USUARIO SOLICITANTE", colSpan: 2, styles: { fillColor: [209, 250, 229], fontStyle: "bold" } }],
+            [{ content: `NOMBRE: ${m.solicitante || ""}`, colSpan: 2 }],
+            [{ content: `DEPARTAMENTO: ${depto}`, colSpan: 2 }]
         ],
         columnStyles: {
             0: { cellWidth: 276 },
             1: { cellWidth: 276 }
-        },
-        didParseCell: function (data) {
-            if (data.section === "head" && data.row.index === 0) {
-                if (data.column.index === 0) {
-                    data.cell.colSpan = 2;
-                    data.cell.styles.fillColor = [209, 250, 229];
-                    data.cell.styles.textColor = [6, 78, 59];
-                    data.cell.styles.fontStyle = "bold";
-                }
-            }
         }
     });
 
     // 2. DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD
-    const esPrev = (m.tipo || "").toUpperCase().includes("PREVENTIVO");
-    const esCorr = (m.tipo || "").toUpperCase().includes("CORRECTIVO");
-
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 10,
+        startY: doc.lastAutoTable.finalY + 8,
         margin: { left: 30, right: 30 },
         theme: "grid",
         styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
-        head: [["DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", "", "", ""]],
         body: [
-            ["ITEM", "SOFTWARE/HARDWARE", "COD EQUIPO", "REQUERIMIENTO"],
-            ["1", m.apartado || "HARDWARE", m.codigo || m.equipo || "", reqTexto],
+            [{ content: "DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", colSpan: 4, styles: { fillColor: [209, 250, 229], fontStyle: "bold" } }],
+            [
+                { content: "ITEM", styles: { fontStyle: "bold", halign: "center" } },
+                { content: "SOFTWARE/HARDWARE", styles: { fontStyle: "bold" } },
+                { content: "COD EQUIPO", styles: { fontStyle: "bold" } },
+                { content: "REQUERIMIENTO", styles: { fontStyle: "bold" } }
+            ],
+            [
+                { content: "1", styles: { halign: "center" } },
+                m.apartado || "HARDWARE",
+                m.codigo || m.equipo || "",
+                reqTexto
+            ],
             [
                 {
-                    content: `${esPrev ? "[X]" : "[  ]"} PREVENTIVO     ${esCorr ? "[X]" : "[  ]"} CORRECTIVO          FIRMA DEL USUARIO: _______________________`,
+                    content: `${esPrev ? "[X]" : "[  ]"} PREVENTIVO      ${esCorr ? "[X]" : "[  ]"} CORRECTIVO          FIRMA DEL USUARIO: ___________________________`,
                     colSpan: 4
                 }
             ]
         ],
         columnStyles: {
-            0: { cellWidth: 48, halign: "center" },
+            0: { cellWidth: 48 },
             1: { cellWidth: 145 },
             2: { cellWidth: 145 },
             3: { cellWidth: 214 }
-        },
-        didParseCell: function (data) {
-            if (data.section === "head" && data.row.index === 0) {
-                if (data.column.index === 0) {
-                    data.cell.colSpan = 4;
-                    data.cell.styles.fillColor = [209, 250, 229];
-                    data.cell.styles.textColor = [6, 78, 59];
-                    data.cell.styles.fontStyle = "bold";
-                }
-            }
-            if (data.section === "body" && data.row.index === 1 && data.column.index === 0) {
-                data.cell.styles.halign = "center";
-            }
         }
     });
 
     // 3. TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 10,
+        startY: doc.lastAutoTable.finalY + 8,
         margin: { left: 30, right: 30 },
         theme: "grid",
         styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
-        head: [["TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", ""]],
         body: [
-            ["DESCRIPCION", procTexto]
+            [{ content: "TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", colSpan: 2, styles: { fillColor: [209, 250, 229], fontStyle: "bold" } }],
+            [
+                { content: "DESCRIPCION", styles: { fontStyle: "bold" } },
+                procTexto
+            ]
         ],
         columnStyles: {
-            0: { cellWidth: 110, fontStyle: "bold" },
+            0: { cellWidth: 110 },
             1: { cellWidth: 442 }
-        },
-        didParseCell: function (data) {
-            if (data.section === "head" && data.row.index === 0 && data.column.index === 0) {
-                data.cell.colSpan = 2;
-                data.cell.styles.fillColor = [209, 250, 229];
-                data.cell.styles.textColor = [6, 78, 59];
-                data.cell.styles.fontStyle = "bold";
-            }
         }
     });
 
     // 4. CIERRE DE SOLICITUD DE SOPORTE
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 10,
+        startY: doc.lastAutoTable.finalY + 8,
         margin: { left: 30, right: 30 },
         theme: "grid",
         styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
-        head: [["CIERRE DE SOLICITUD DE SOPORTE", ""]],
         body: [
-            [`FECHA: ${m.fecha}`, `OBSERVACION PARA EL USUARIO: ${obsTexto}`]
+            [{ content: "CIERRE DE SOLICITUD DE SOPORTE", colSpan: 2, styles: { fillColor: [209, 250, 229], fontStyle: "bold" } }],
+            [`FECHA: ${m.fecha || ""}`, `OBSERVACION PARA EL USUARIO: ${obsTexto}`]
         ],
         columnStyles: {
             0: { cellWidth: 150 },
             1: { cellWidth: 402 }
-        },
-        didParseCell: function (data) {
-            if (data.section === "head" && data.row.index === 0 && data.column.index === 0) {
-                data.cell.colSpan = 2;
-                data.cell.styles.fillColor = [209, 250, 229];
-                data.cell.styles.textColor = [6, 78, 59];
-                data.cell.styles.fontStyle = "bold";
-            }
         }
     });
 
