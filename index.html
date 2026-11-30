@@ -556,6 +556,31 @@ function mostrarQREquipoGenerado(eq) {
     box.classList.remove("hidden");
 }
 
+function crearQRPngDataURL(texto, tamano = 120) {
+    return new Promise((resolve) => {
+        if (typeof QRCode === "undefined") return resolve("");
+        const cont = document.createElement("div");
+        cont.style.position = "fixed";
+        cont.style.left = "-9999px";
+        document.body.appendChild(cont);
+
+        new QRCode(cont, {
+            text: texto,
+            width: tamano,
+            height: tamano,
+            correctLevel: QRCode.CorrectLevel.M
+        });
+
+        setTimeout(() => {
+            const canvas = cont.querySelector("canvas");
+            const img = cont.querySelector("img");
+            const url = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
+            document.body.removeChild(cont);
+            resolve(url);
+        }, 40);
+    });
+}
+
 function bloquearCampoSoloLectura(inputEl) {
     if (!inputEl) return;
     inputEl.readOnly = true;
@@ -817,58 +842,20 @@ function pdfActaEquipo() {
     doc.text(`___________________________\n${eq.responsable}\nRECIBE - RESPONSABLE`, 440, yF+215, {align:"center"});
     doc.save(`Acta_${eq.numero_equipo}.pdf`);
 }
-function crearQRPngDataURL(texto, tamano = 120) {
-    return new Promise((resolve) => {
-        if (typeof QRCode === "undefined") return resolve("");
-        const cont = document.createElement("div");
-        cont.style.position = "fixed";
-        cont.style.left = "-9999px";
-        document.body.appendChild(cont);
-
-        new QRCode(cont, {
-            text: texto,
-            width: tamano,
-            height: tamano,
-            correctLevel: QRCode.CorrectLevel.M
-        });
-
-        setTimeout(() => {
-            const canvas = cont.querySelector("canvas");
-            const img = cont.querySelector("img");
-            const url = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
-            document.body.removeChild(cont);
-            resolve(url);
-        }, 40);
-    });
-}
-
 async function pdfEtiquetas() {
-    const act = DB.equipos.filter(x => x.estado !== "BAJA" && x.codigo_generado);
-    if (!act.length) return alert("Sin equipos activos.");
-    const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" }), logo = localStorage.getItem("tic_logo");
-    let x = 18, y = 20, c = 0;
-
+    const act = DB.equipos.filter(x => x.estado!=="BAJA" && x.codigo_generado); if (!act.length) return alert("Sin equipos activos.");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" }), logo = localStorage.getItem("tic_logo");
+    let x=18, y=20, c=0;
     for (const eq of act) {
-        if (y + 58 > 770) { doc.addPage(); y = 20; x = 18; c = 0; }
-        doc.setLineWidth(0.8);
-        doc.rect(x, y, 136, 56);
-
-        // Código QR a la izquierda de cada etiqueta
+        if (y+58 > 770) { doc.addPage(); y=20; x=18; c=0; }
+        doc.setLineWidth(0.8); doc.rect(x, y, 136, 56);
         const qrImg = await crearQRPngDataURL(construirLinkQREquipo(eq), 120);
-        if (qrImg) doc.addImage(qrImg, "PNG", x + 5, y + 7, 42, 42);
-
-        // Datos de la etiqueta a la derecha del QR
-        const cx = x + 92;
-        if (logo) doc.addImage(logo, "PNG", cx - 22, y + 3, 44, 14);
-        else { doc.setFont("helvetica", "bold"); doc.setFontSize(6); doc.text("TRANSTUNDAYME S.A.", cx, y + 12, { align: "center" }); }
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.5);
-        doc.text("INFRAESTRUCTURA TIC", cx, y + 30, { align: "center" });
-        doc.setFontSize(5.5);
-        const codLineas = doc.splitTextToSize(eq.codigo_generado, 82);
-        doc.text(codLineas, cx, y + 41, { align: "center" });
-
-        if (++c === 4) { c = 0; x = 18; y += 64; } else x += 144;
+        if (qrImg) doc.addImage(qrImg, "PNG", x+5, y+7, 42, 42);
+        const cx = x+92;
+        if (logo) doc.addImage(logo, "PNG", cx-22, y+3, 44, 14); else { doc.setFont("helvetica","bold"); doc.setFontSize(6); doc.text("TRANSTUNDAYME S.A.", cx, y+12, {align:"center"}); }
+        doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.text("INFRAESTRUCTURA TIC", cx, y+30, {align:"center"});
+        doc.setFontSize(5.5); doc.text(doc.splitTextToSize(eq.codigo_generado, 82), cx, y+41, {align:"center"});
+        if (++c===4) { c=0; x=18; y+=64; } else x+=144;
     }
     doc.save("Etiquetas_TIC_4Col.pdf");
 }
