@@ -1018,72 +1018,144 @@ function eliminarMantenimiento() {
 }
 
 function pdfMaintIndividual() {
-    const m = DB.mantenimientos.find(x => x.id===sel.mt); if (!m) return alert("Seleccione un mantenimiento.");
-    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
+    const m = DB.mantenimientos.find(x => x.id === sel.mt);
+    if (!m) return alert("Seleccione un mantenimiento.");
+    const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
     dibujarHeaderPDF(doc, "REGISTRO DE SOLICITUD DE SOPORTE TÉCNICO", true, "REG-B-TIC-003", "2");
 
     const eqObj = DB.equipos.find(x => x.codigo_generado === m.codigo || x.numero_equipo === m.equipo);
     const depto = eqObj ? [eqObj.area, eqObj.area_2, eqObj.area_3].filter(Boolean).join(" / ") : "";
+    const reqTexto = m.razon || "";
+    const procTexto = m.desc || "";
+    const obsTexto = m.obs_user || "";
 
-    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
     doc.text(`FECHA: ${m.fecha}`, 30, 98);
-    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 340, 98);
+    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 330, 98);
 
+    // 1. DATOS USUARIO SOLICITANTE
     doc.autoTable({
-        startY: 106,
-        margin:{left:30,right:30},
-        theme:"grid",
-        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:3.5},
-        head:[{content:"DATOS USUARIO SOLICITANTE", colSpan:2, styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}],
-        body:[
-            [`NOMBRE: ${m.solicitante}`, `DEPARTAMENTO: ${depto}`]
-        ]
-    });
-
-    const esPrev = (m.tipo || "").includes("PREVENTIVO");
-    const esCorr = (m.tipo || "").includes("CORRECTIVO");
-    doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 8,
-        margin:{left:30,right:30},
-        theme:"grid",
-        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:3.5},
-        head:[
-            {content:"DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", colSpan:4, styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}
+        startY: 108,
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        head: [["DATOS USUARIO SOLICITANTE", ""]],
+        body: [
+            [`NOMBRE: ${m.solicitante || ""}`, `DEPARTAMENTO: ${depto}`]
         ],
-        body:[
+        columnStyles: {
+            0: { cellWidth: 276 },
+            1: { cellWidth: 276 }
+        },
+        didParseCell: function (data) {
+            if (data.section === "head" && data.row.index === 0) {
+                if (data.column.index === 0) {
+                    data.cell.colSpan = 2;
+                    data.cell.styles.fillColor = [209, 250, 229];
+                    data.cell.styles.textColor = [6, 78, 59];
+                    data.cell.styles.fontStyle = "bold";
+                }
+            }
+        }
+    });
+
+    // 2. DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD
+    const esPrev = (m.tipo || "").toUpperCase().includes("PREVENTIVO");
+    const esCorr = (m.tipo || "").toUpperCase().includes("CORRECTIVO");
+
+    doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 10,
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        head: [["DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", "", "", ""]],
+        body: [
             ["ITEM", "SOFTWARE/HARDWARE", "COD EQUIPO", "REQUERIMIENTO"],
-            ["1", m.apartado || "HARDWARE", m.codigo || m.equipo, m.razon],
-            [{content:`[${esPrev?"X":" "}] PREVENTIVO     [${esCorr?"X":" "}] CORRECTIVO     |     FIRMA DEL USUARIO: _______________________`, colSpan:4}]
-        ]
+            ["1", m.apartado || "HARDWARE", m.codigo || m.equipo || "", reqTexto],
+            [
+                {
+                    content: `${esPrev ? "[X]" : "[  ]"} PREVENTIVO     ${esCorr ? "[X]" : "[  ]"} CORRECTIVO          FIRMA DEL USUARIO: _______________________`,
+                    colSpan: 4
+                }
+            ]
+        ],
+        columnStyles: {
+            0: { cellWidth: 48, halign: "center" },
+            1: { cellWidth: 145 },
+            2: { cellWidth: 145 },
+            3: { cellWidth: 214 }
+        },
+        didParseCell: function (data) {
+            if (data.section === "head" && data.row.index === 0) {
+                if (data.column.index === 0) {
+                    data.cell.colSpan = 4;
+                    data.cell.styles.fillColor = [209, 250, 229];
+                    data.cell.styles.textColor = [6, 78, 59];
+                    data.cell.styles.fontStyle = "bold";
+                }
+            }
+            if (data.section === "body" && data.row.index === 1 && data.column.index === 0) {
+                data.cell.styles.halign = "center";
+            }
+        }
     });
 
+    // 3. TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 8,
-        margin:{left:30,right:30},
-        theme:"grid",
-        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:4},
-        head:[{content:"TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}],
-        body:[
-            [`DESCRIPCION\n\n${m.desc}`]
-        ]
+        startY: doc.lastAutoTable.finalY + 10,
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        head: [["TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", ""]],
+        body: [
+            ["DESCRIPCION", procTexto]
+        ],
+        columnStyles: {
+            0: { cellWidth: 110, fontStyle: "bold" },
+            1: { cellWidth: 442 }
+        },
+        didParseCell: function (data) {
+            if (data.section === "head" && data.row.index === 0 && data.column.index === 0) {
+                data.cell.colSpan = 2;
+                data.cell.styles.fillColor = [209, 250, 229];
+                data.cell.styles.textColor = [6, 78, 59];
+                data.cell.styles.fontStyle = "bold";
+            }
+        }
     });
 
+    // 4. CIERRE DE SOLICITUD DE SOPORTE
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 8,
-        margin:{left:30,right:30},
-        theme:"grid",
-        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:4},
-        head:[{content:"CIERRE DE SOLICITUD DE SOPORTE", colSpan:2, styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}],
-        body:[
-            [`FECHA: ${m.fecha}`, `OBSERVACION PARA EL USUARIO: ${m.obs_user || ""}`]
-        ]
+        startY: doc.lastAutoTable.finalY + 10,
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        head: [["CIERRE DE SOLICITUD DE SOPORTE", ""]],
+        body: [
+            [`FECHA: ${m.fecha}`, `OBSERVACION PARA EL USUARIO: ${obsTexto}`]
+        ],
+        columnStyles: {
+            0: { cellWidth: 150 },
+            1: { cellWidth: 402 }
+        },
+        didParseCell: function (data) {
+            if (data.section === "head" && data.row.index === 0 && data.column.index === 0) {
+                data.cell.colSpan = 2;
+                data.cell.styles.fillColor = [209, 250, 229];
+                data.cell.styles.textColor = [6, 78, 59];
+                data.cell.styles.fontStyle = "bold";
+            }
+        }
     });
 
-    const y = doc.lastAutoTable.finalY + 46;
-    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
-    doc.text(`___________________________\nFIRMA DEL SOLICITANTE\n${m.solicitante}`, 160, y, {align:"center"});
-    doc.text("___________________________\nTECNICO INFRAESTRUCTURA TECNOLOGICA\nTNLGA. JENNIFER MARCA", 440, y, {align:"center"});
-    doc.save(`Reporte_Maint_${m.equipo}.pdf`);
+    const yFirma = doc.lastAutoTable.finalY + 52;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(`___________________________\nFIRMA DEL SOLICITANTE\n${m.solicitante || ""}`, 160, yFirma, { align: "center" });
+    doc.text("___________________________\nTECNICO INFRAESTRUCTURA TECNOLOGICA\nTNLGA. JENNIFER MARCA", 440, yFirma, { align: "center" });
+
+    doc.save(`Reporte_Maint_${m.equipo || m.codigo}.pdf`);
 }
 
 function pdfMaintMensual() {
