@@ -777,20 +777,20 @@ function importarRespaldoJSON(e) {
     const r = new FileReader(); r.onload = ev => { try { DB = JSON.parse(ev.target.result); guardarDB(); alert("Respaldo restaurado con éxito."); location.reload(); } catch { alert("Archivo inválido."); } }; r.readAsText(f);
 }
 
-function dibujarHeaderPDF(doc, titulo, conMeta = true) {
+function dibujarHeaderPDF(doc, titulo, conMeta = true, codDoc = null, revDoc = null) {
     const w = doc.internal.pageSize.getWidth(), logo = localStorage.getItem("tic_logo");
     doc.setLineWidth(1.2); doc.rect(30, 26, w - 60, 56);
     doc.line(165, 26, 165, 82);
     if (conMeta) doc.line(w - 175, 26, w - 175, 82);
     if (logo) doc.addImage(logo, "PNG", 38, 31, 120, 46);
     else { doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("TRANSTUNDAYME S.A.", 97, 57, {align:"center"}); }
-    doc.setFont("helvetica","bold"); doc.setFontSize(11);
+    doc.setFont("helvetica","bold"); doc.setFontSize(10.5);
     doc.text(titulo, conMeta ? (165 + (w - 175)) / 2 : (165 + (w - 30)) / 2, 57, {align:"center"});
     if (conMeta) {
         doc.setFont("courier","bold"); doc.setFontSize(7.5);
-        doc.text(`CÓDIGO: ${DB.formato.codigo}`, w - 168, 40);
+        doc.text(`CÓDIGO: ${codDoc || DB.formato.codigo}`, w - 168, 40);
         doc.text(`SGCS: ${DB.formato.sgcs}`, w - 168, 51);
-        doc.text(`REVISIÓN: ${DB.formato.revision}`, w - 168, 62);
+        doc.text(`REVISIÓN: ${revDoc || DB.formato.revision}`, w - 168, 62);
         doc.text(`FECHA: ${DB.formato.fecha}`, w - 168, 73);
     }
 }
@@ -827,21 +827,83 @@ function guardarEdicionEquipo() {
     guardarDB(); cerrarModales(); renderEquipos(); mostrarQREquipoGenerado(eq);
 }
 function darBajaEquipo() { const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo."); if (confirm(`¿Dar de baja ${eq.numero_equipo}?`)) { eq.estado="BAJA"; guardarDB(); renderEquipos(); } }
+
 function pdfActaEquipo() {
     const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo.");
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
-    dibujarHeaderPDF(doc, "ACTA DE ENTREGA DE EQUIPO", true);
-    doc.setFont("helvetica","normal"); doc.setFontSize(9);
-    doc.text(`Tipo entrega: ${eq.tipo_entrega}`, 30, 102);
+    dibujarHeaderPDF(doc, "ACTA DE ENTREGA DE EQUIPO", true, "REG-B-TIC-002", "2");
+
+    const t = eq.tipo_entrega || "";
+    const chkAsig = t.includes("ASIGNACIÓN") && !t.includes("COMPARTIDA") ? "X" : " ";
+    const chkPres = t.includes("PRÉSTAMO") ? "X" : " ";
+    const chkRen = t.includes("RENOVACIÓN") ? "X" : " ";
+    const chkOtra = (chkAsig===" " && chkPres===" " && chkRen===" ") ? "X" : " ";
+
+    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
+    doc.text(`Tipo entrega:   Asignación (${chkAsig})     Préstamo (${chkPres})     Renovación (${chkRen})     Otra (${chkOtra}) ${chkOtra==="X" ? t : ""}`, 30, 98);
+
     const resps = [eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(", ");
-    doc.text(doc.splitTextToSize(`Por medio de la presente se hace entrega a ${resps} (Área: ${[eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ")}) del equipo de infraestructura tecnológica abajo descrito, comprometiéndose a acatar las políticas de sistemas y custodiar el bien asignado.`, 550), 30, 120);
-    doc.autoTable({ startY:165, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:8.5,textColor:0,lineColor:0}, body:[[`Cantidad: 1`,`Serie: ${eq.serie}`,`Color: ${eq.color}`],[`Tipo: ${eq.detalle}`,`Marca: ${eq.marca}`,`Modelo: ${eq.modelo}`],[{content:`Código Único: ${eq.codigo_generado}`,colSpan:3}]] });
-    const yF = doc.lastAutoTable.finalY; doc.rect(30, yF, 552, 145);
-    if (eq.foto) doc.addImage(eq.foto, "JPEG", 200, yF+6, 210, 132); else doc.text("SIN FOTO REGISTRADA", 306, yF+75, {align:"center"});
-    doc.setFont("helvetica","bold"); doc.text("___________________________\nJENNIFER MARCA\nENTREGA - IT", 160, yF+215, {align:"center"});
-    doc.text(`___________________________\n${eq.responsable}\nRECIBE - RESPONSABLE`, 440, yF+215, {align:"center"});
+    const areas = [eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ");
+    doc.setFont("helvetica","normal"); doc.setFontSize(8.5);
+    doc.text(doc.splitTextToSize(`Por medio de la presente se hace entrega a ${resps} (${areas}) el equipo abajo descrito, debiendo respetar las siguientes responsabilidades:`, 552), 30, 114);
+
+    doc.setFontSize(8);
+    const respLineas = [
+        "• Acatar y respetar las políticas, estándares y procedimientos de sistemas.",
+        "• Utilizar los equipos de acuerdo a sus requerimientos y sólo para fines de trabajo.",
+        "• Garantizar el buen manejo y custodio de los equipos designados.",
+        "• Notificar inmediatamente a Gerencia cuando exista algún incidente (robo, extravío, daño físico, virus, etc.) que afecte de manera directa a un equipo de la empresa."
+    ];
+    let yResp = 136;
+    respLineas.forEach(l => {
+        const split = doc.splitTextToSize(l, 540);
+        doc.text(split, 38, yResp);
+        yResp += split.length * 10.5;
+    });
+
+    doc.autoTable({
+        startY: yResp + 4,
+        margin:{left:30,right:30},
+        theme:"grid",
+        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:4},
+        body:[
+            [`Cantidad: 1`, `Serie: ${eq.serie}`, `Color: ${eq.color}`],
+            [`Tipo: ${eq.detalle} (${eq.codigo_generado})`, `Marca: ${eq.marca}`, `Modelo: ${eq.modelo}`],
+            [{content:`Detalle: ${eq.material || eq.detalle} (${eq.codigo_generado})`, colSpan:3}]
+        ]
+    });
+
+    const yF = doc.lastAutoTable.finalY;
+    doc.setLineWidth(0.8); doc.rect(30, yF, 552, 130);
+    if (eq.foto) doc.addImage(eq.foto, "JPEG", 208, yF+5, 196, 120);
+    else { doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.text("SIN FOTO REGISTRADA", 306, yF+68, {align:"center"}); }
+
+    const [dia, mes, anio] = (eq.fecha_entrega || HOY()).split("/");
+    doc.autoTable({
+        startY: yF + 130,
+        margin:{left:30,right:30},
+        theme:"grid",
+        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:3,halign:"center"},
+        body:[
+            [{content:"Observaciones: El encargado de sistemas se encarga de la capacitación y la instalación inicial", colSpan:6, styles:{halign:"left"}}],
+            [{content:"Fecha", colSpan:2}, {content:`DÍA\n${dia||""}`}, {content:`MES\n${mes||""}`}, {content:`AÑO\n${anio||""}`}, ""]
+        ]
+    });
+
+    const yFirma = doc.lastAutoTable.finalY + 34;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
+    doc.text("___________________________\nENTREGA\nTnlga. Jennifer Marca", 160, yFirma, {align:"center"});
+    doc.text(`___________________________\nRECIBE\n${eq.responsable}`, 440, yFirma, {align:"center"});
+
+    const yPie = doc.internal.pageSize.getHeight() - 32;
+    doc.setFont("helvetica","normal"); doc.setFontSize(7.5);
+    doc.text("Elaborado por: ENCARGADO DE SISTEMAS", 30, yPie);
+    doc.text("Revisado y Aprobado por: GERENTE", 250, yPie);
+    doc.text("Vigente desde: AGOSTO 2025", 460, yPie);
+
     doc.save(`Acta_${eq.numero_equipo}.pdf`);
 }
+
 async function pdfEtiquetas() {
     const act = DB.equipos.filter(x => x.estado!=="BAJA" && x.codigo_generado); if (!act.length) return alert("Sin equipos activos.");
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" }), logo = localStorage.getItem("tic_logo");
@@ -944,18 +1006,76 @@ function eliminarMantenimiento() {
     const mot = prompt("¿Por qué desea eliminar este registro?"); if (!mot) return;
     DB.mantenimientos = DB.mantenimientos.filter(x => x.id!==sel.mt); guardarDB(); renderMantenimiento();
 }
+
 function pdfMaintIndividual() {
     const m = DB.mantenimientos.find(x => x.id===sel.mt); if (!m) return alert("Seleccione un mantenimiento.");
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
-    dibujarHeaderPDF(doc, "REPORTE TÉCNICO DE MANTENIMIENTO", true);
-    doc.autoTable({ startY:105, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:9,textColor:0,lineColor:0}, head:[["TIPO DE MANTENIMIENTO","DESCRIPCIÓN DEL PROCEDIMIENTO"]], body:[[m.tipo, `Razón: ${m.razon}\n\n${m.desc}`]] });
-    doc.autoTable({ startY:doc.lastAutoTable.finalY+15, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:9,textColor:0,lineColor:0}, head:[["FECHA","OBSERVACIÓN PARA EL USUARIO"]], body:[[m.fecha, `Código Equipo: ${m.codigo}\n${m.obs_user}`]] });
-    const y = doc.lastAutoTable.finalY + 60;
-    doc.setFont("helvetica","bold"); doc.setFontSize(9);
+    dibujarHeaderPDF(doc, "REGISTRO DE SOLICITUD DE SOPORTE TÉCNICO", true, "REG-B-TIC-003", "2");
+
+    const eqObj = DB.equipos.find(x => x.codigo_generado === m.codigo || x.numero_equipo === m.equipo);
+    const depto = eqObj ? [eqObj.area, eqObj.area_2, eqObj.area_3].filter(Boolean).join(" / ") : "";
+
+    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
+    doc.text(`FECHA: ${m.fecha}`, 30, 98);
+    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 340, 98);
+
+    doc.autoTable({
+        startY: 106,
+        margin:{left:30,right:30},
+        theme:"grid",
+        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:3.5},
+        head:[{content:"DATOS USUARIO SOLICITANTE", colSpan:2, styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}],
+        body:[
+            [`NOMBRE: ${m.solicitante}`, `DEPARTAMENTO: ${depto}`]
+        ]
+    });
+
+    const esPrev = (m.tipo || "").includes("PREVENTIVO");
+    const esCorr = (m.tipo || "").includes("CORRECTIVO");
+    doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 8,
+        margin:{left:30,right:30},
+        theme:"grid",
+        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:3.5},
+        head:[
+            {content:"DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", colSpan:4, styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}
+        ],
+        body:[
+            ["ITEM", "SOFTWARE/HARDWARE", "COD EQUIPO", "REQUERIMIENTO"],
+            ["1", m.apartado || "HARDWARE", m.codigo || m.equipo, m.razon],
+            [{content:`[${esPrev?"X":" "}] PREVENTIVO     [${esCorr?"X":" "}] CORRECTIVO     |     FIRMA DEL USUARIO: _______________________`, colSpan:4}]
+        ]
+    });
+
+    doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 8,
+        margin:{left:30,right:30},
+        theme:"grid",
+        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:4},
+        head:[{content:"TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}],
+        body:[
+            [`DESCRIPCION\n\n${m.desc}`]
+        ]
+    });
+
+    doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 8,
+        margin:{left:30,right:30},
+        theme:"grid",
+        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:4},
+        head:[{content:"CIERRE DE SOLICITUD DE SOPORTE", colSpan:2, styles:{fillColor:[226,232,240],textColor:0,fontStyle:"bold"}}],
+        body:[
+            [`FECHA: ${m.fecha}`, `OBSERVACION PARA EL USUARIO: ${m.obs_user || ""}`]
+        ]
+    });
+
+    const y = doc.lastAutoTable.finalY + 46;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
     doc.text(`___________________________\nFIRMA DEL SOLICITANTE\n${m.solicitante}`, 160, y, {align:"center"});
-    doc.text("___________________________\nTÉCNICO INFRAESTRUCTURA TIC\nJENNIFER MARCA", 440, y, {align:"center"});
+    doc.text("___________________________\nTECNICO INFRAESTRUCTURA TECNOLOGICA\nTNLGA. JENNIFER MARCA", 440, y, {align:"center"});
     doc.save(`Reporte_Maint_${m.equipo}.pdf`);
 }
+
 function pdfMaintMensual() {
     const mes = document.getElementById("mt-mes").value, anio = document.getElementById("mt-anio").value;
     const rows = DB.mantenimientos.filter(m => m.fecha.endsWith(`/${mes}/${anio}`));
