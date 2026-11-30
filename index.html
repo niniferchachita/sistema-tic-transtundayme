@@ -1,1262 +1,1088 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistema Integral TIC - Transtundayme S.A.</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRANSTUNDAYME S.A. - Sistema Integral de Infraestructura TIC</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { margin: 0; padding: 12px; background: #f3f4f6; color: #111827; }
+        .hidden { display: none !important; }
+        #vista-login { position: fixed; inset: 0; background: #e5e7eb; display: flex; justify-content: center; align-items: center; z-index: 100; }
+        .login-card { background: #fff; padding: 28px; border-radius: 10px; width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); border: 1px solid #cbd5e1; }
+        .login-card h2 { text-align: center; margin: 0 0 18px; font-size: 18px; }
+        .error-box { background: #fee2e2; color: #991b1b; padding: 8px; border-radius: 6px; font-size: 12px; text-align: center; margin-bottom: 10px; font-weight: bold; }
+        .header { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 2px solid #111827; padding: 8px 16px; margin-bottom: 14px; min-height: 88px; gap: 12px; }
+        .logo-box { width: 185px; height: 72px; background: #f3f4f6; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; text-align: center; font-size: 11px; font-weight: bold; color: #dc2626; border: 1px dashed #cbd5e1; }
+        .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .header-title { flex: 1; text-align: center; font-size: 17px; font-weight: bold; margin: 0; }
+        .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+        .meta-box { font-family: "Courier New", monospace; font-size: 10.5px; font-weight: bold; text-align: right; cursor: pointer; line-height: 1.25; }
+        .grid-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; max-width: 1050px; margin: 18px auto; }
+        .menu-btn { height: 120px; border: none; border-radius: 10px; color: #fff; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; transition: 0.15s; box-shadow: 0 3px 8px rgba(0,0,0,0.12); }
+        .menu-btn:hover { opacity: 0.92; transform: translateY(-2px); }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+        .layout-modulo { display: flex; gap: 12px; align-items: flex-start; }
+        .panel-form { width: 330px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; max-height: calc(100vh - 170px); overflow-y: auto; flex-shrink: 0; }
+        .panel-form h3 { margin: 0 0 8px; font-size: 12.5px; color: #1e40af; text-align: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; }
+        .panel-tabla { flex: 1; background: #fff; border: 1px solid #111827; border-radius: 8px; padding: 10px; overflow-x: auto; min-width: 0; max-height: calc(100vh - 170px); overflow-y: auto; }
+        label { display: block; font-size: 11px; font-weight: bold; margin-top: 7px; color: #1e293b; }
+        input[type="text"], input[type="password"], input[type="number"], input[type="file"], select, textarea { width: 100%; padding: 6px 7px; margin-top: 2px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; background: #fff; }
+        textarea { resize: vertical; min-height: 52px; }
+        .btn { padding: 7px 11px; border: none; border-radius: 5px; color: #fff; font-weight: bold; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+        .btn:hover { opacity: 0.9; }
+        .btn-full { width: 100%; justify-content: center; margin-top: 8px; }
+        .search-bar { display: flex; gap: 6px; align-items: center; background: #f1f5f9; padding: 7px 9px; border-radius: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+        .search-bar input { max-width: 300px; margin: 0; }
+        .actions-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: center; white-space: nowrap; }
+        th { background: #1e40af; color: #fff; position: sticky; top: 0; }
+        tbody tr { cursor: pointer; }
+        tbody tr:hover { background: #eff6ff; }
+        tbody tr.selected { background: #bfdbfe !important; font-weight: bold; }
+        tr.alerta-roja { background: #fee2e2; color: #991b1b; }
+        tr.alerta-naranja { background: #ffedd5; color: #9a3412; }
+        tr.fila-gris { background: #f1f5f9; color: #94a3b8; }
+        .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; justify-content: center; align-items: center; z-index: 200; }
+        .modal-box { background: #fff; border-radius: 10px; padding: 18px; width: 420px; max-height: 88vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+        .modal-box h3 { margin: 0 0 10px; font-size: 14px; color: #1e40af; text-align: center; }
+        .muta-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px; margin-top: 5px; }
+        .muta-row { display: flex; gap: 6px; margin-top: 3px; }
+        .canvas-wrap { border: 1px solid #cbd5e1; overflow: auto; max-height: 540px; background: #fff; text-align: center; }
 
-  <!-- Librerías externas -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+        /* VISTA PÚBLICA DE SOLICITUD DE USUARIOS */
+        #vista-solicitud-usuario { max-width: 520px; margin: 24px auto; background: #fff; border: 2px solid #1e40af; border-radius: 10px; padding: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+        .solicitud-ok { background: #dcfce7; color: #166534; padding: 10px; border-radius: 6px; font-size: 12px; font-weight: bold; margin-bottom: 12px; text-align: center; }
+        .bandeja-pendientes { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+        .bandeja-pendientes h4 { margin: 0 0 6px; font-size: 12px; color: #92400e; }
+        .sol-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff; border: 1px solid #fde68a; border-radius: 5px; padding: 6px 8px; margin-top: 5px; font-size: 11.5px; flex-wrap: wrap; }
 
-  <style>
-    :root {
-      --bg: #eef2f6;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --line: #cbd5e1;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --success: #15803d;
-      --warn: #b45309;
-      --danger: #b91c1c;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-    }
-
-    /* Vista pública de solicitud por QR */
-    #vista-solicitud-qr {
-      display: none;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #e2e8f0 0%, #f8fafc 100%);
-      padding: 24px 16px;
-    }
-
-    .qr-card {
-      max-width: 540px;
-      margin: 0 auto;
-      background: var(--surface);
-      border-radius: 14px;
-      padding: 24px;
-      border: 1px solid var(--line);
-      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
-    }
-
-    .qr-header {
-      text-align: center;
-      border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 14px;
-      margin-bottom: 18px;
-    }
-
-    .qr-header h2 {
-      margin: 0;
-      font-size: 20px;
-      color: var(--ink);
-    }
-
-    .qr-header p {
-      margin: 6px 0 0;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .qr-field {
-      margin-bottom: 13px;
-    }
-
-    .qr-field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 700;
-      color: #334155;
-      margin-bottom: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-
-    .qr-readonly {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background: #f1f5f9;
-      color: #475569;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .qr-editable {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 2px solid var(--primary);
-      background: #ffffff;
-      color: var(--ink);
-      font-size: 14px;
-      font-family: inherit;
-      resize: vertical;
-      min-height: 100px;
-    }
-
-    .btn {
-      border: none;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: background 0.15s ease, opacity 0.15s ease;
-    }
-
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #fff; }
-    .btn-warn { background: var(--warn); color: #fff; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-secondary { background: #e2e8f0; color: #0f172a; }
-    .btn-block { width: 100%; padding: 12px; font-size: 14px; }
-
-    .qr-status {
-      display: none;
-      margin-top: 14px;
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    /* Login */
-    #login-container {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .login-box {
-      width: 100%;
-      max-width: 390px;
-      background: var(--surface);
-      padding: 28px;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
-    }
-
-    .login-box h2 {
-      margin: 0 0 18px;
-      text-align: center;
-      font-size: 20px;
-    }
-
-    /* App principal */
-    #app-container {
-      display: none;
-      min-height: 100vh;
-    }
-
-    .topbar {
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .topbar-title {
-      font-size: 16px;
-      font-weight: 700;
-    }
-
-    .topbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .nav-tabs {
-      background: var(--surface);
-      border-bottom: 1px solid var(--line);
-      padding: 10px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .tab-btn {
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .tab-btn.active {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary);
-    }
-
-    .main-content {
-      max-width: 1320px;
-      margin: 20px auto;
-      padding: 0 20px 40px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 18px;
-      margin-bottom: 18px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-    }
-
-    .card-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .card-header h3 {
-      margin: 0;
-      font-size: 17px;
-    }
-
-    .grid-form {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 4px;
-    }
-
-    .field input,
-    .field select,
-    .field textarea {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--line);
-      font-size: 13px;
-      font-family: inherit;
-      background: #fff;
-      color: var(--ink);
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    th, td {
-      padding: 9px 10px;
-      border-bottom: 1px solid #e2e8f0;
-      text-align: left;
-      vertical-align: top;
-    }
-
-    th {
-      background: var(--surface-alt);
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .badge-pendiente { background: #fef3c7; color: #92400e; }
-    .badge-ok { background: #dcfce7; color: #166534; }
-    .badge-baja { background: #fee2e2; color: #991b1b; }
-
-    .module-panel { display: none; }
-    .module-panel.active { display: block; }
-  </style>
+        @media (max-width: 900px) { .grid-menu { grid-template-columns: repeat(2, 1fr); } .layout-modulo { flex-direction: column; } .panel-form { width: 100%; max-height: none; } }
+    </style>
 </head>
 <body>
 
-  <!-- VISTA PÚBLICA POR QR (?solicitud=1) -->
-  <div id="vista-solicitud-qr">
-    <div class="qr-card">
-      <div class="qr-header">
-        <h2>SOLICITUD DE MANTENIMIENTO</h2>
-        <p id="qr-subtitulo-equipo">Equipo registrado en inventario</p>
-      </div>
+<!-- ==================== VISTA PÚBLICA PARA USUARIOS (SOLICITUD DE MANTENIMIENTO) ==================== -->
+<div id="vista-solicitud-usuario" class="hidden">
+    <h2 style="margin:0 0 6px; text-align:center; color:#1e40af; font-size:18px;">🛠️ SOLICITUD DE MANTENIMIENTO TIC</h2>
+    <p style="margin:0 0 14px; text-align:center; font-size:12px; color:#475569;">TRANSTUNDAYME S.A. — Complete los datos de su equipo para enviar el requerimiento a Sistemas.</p>
+    <div id="sol-msg-ok" class="solicitud-ok hidden"></div>
+    <div id="sol-msg-err" class="error-box hidden"></div>
+    <form id="form-solicitud-usuario" onsubmit="enviarSolicitudUsuario(event)">
+        <label>Código del Equipo *</label>
+        <input type="text" id="sol-codigo" required placeholder="Ej: IT_MONTT0001LOG-1234 o TT0001">
 
-      <form id="form-solicitud-qr" onsubmit="enviarSolicitudQR(event)">
-        <div class="qr-field">
-          <label for="qr-num-equipo">Número de equipo</label>
-          <input id="qr-num-equipo" type="text" class="qr-readonly" readonly />
-        </div>
+        <label>Responsable del Equipo *</label>
+        <input type="text" id="sol-responsable" required placeholder="Nombre y apellido del responsable">
 
-        <div class="qr-field">
-          <label for="qr-codigo-equipo">Código del equipo</label>
-          <input id="qr-codigo-equipo" type="text" class="qr-readonly" readonly />
-        </div>
+        <label>Razón del Mantenimiento *</label>
+        <textarea id="sol-razon" required placeholder="Describa el motivo o falla que requiere mantenimiento..."></textarea>
 
-        <div class="qr-field">
-          <label for="qr-detalle-equipo">Detalle / Modelo</label>
-          <input id="qr-detalle-equipo" type="text" class="qr-readonly" readonly />
-        </div>
-
-        <div class="qr-field">
-          <label for="qr-responsable-equipo">Responsable registrado</label>
-          <input id="qr-responsable-equipo" type="text" class="qr-readonly" readonly />
-        </div>
-
-        <div class="qr-field">
-          <label for="qr-razon-mantenimiento">Razón del mantenimiento *</label>
-          <textarea
-            id="qr-razon-mantenimiento"
-            class="qr-editable"
-            required
-            placeholder="Escribe aquí únicamente la razón de la solicitud de mantenimiento..."
-          ></textarea>
-        </div>
-
-        <button id="btn-enviar-qr" type="submit" class="btn btn-primary btn-block">
-          Enviar Solicitud de Mantenimiento
-        </button>
-      </form>
-
-      <div id="qr-mensaje-estado" class="qr-status"></div>
-    </div>
-  </div>
-
-  <!-- LOGIN DEL SISTEMA -->
-  <div id="login-container">
-    <form class="login-box" onsubmit="iniciarSesion(event)">
-      <h2>CONTROL DE ACCESO</h2>
-      <div class="qr-field">
-        <label for="login-usuario">Usuario</label>
-        <input id="login-usuario" type="text" value="admin" required />
-      </div>
-      <div class="qr-field">
-        <label for="login-clave">Contraseña</label>
-        <input id="login-clave" type="password" value="transtundayme2026" required />
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">Ingresar al Sistema</button>
+        <button type="submit" class="btn btn-full" style="background:#1e40af; padding:10px; margin-top:14px;">📨 Enviar Solicitud de Mantenimiento</button>
     </form>
-  </div>
+</div>
 
-  <!-- SISTEMA PRINCIPAL (8 MÓDULOS) -->
-  <div id="app-container">
-    <div class="topbar">
-      <div class="topbar-title">SISTEMA INTEGRAL TIC — TRANSTUNDAYME S.A.</div>
-      <div class="topbar-actions">
-        <label class="btn btn-secondary" style="margin:0;">
-          Logo PDF
-          <input type="file" accept="image/*" style="display:none;" onchange="cargarLogo(event)" />
-        </label>
-        <button type="button" class="btn btn-secondary" onclick="exportarRespaldoJSON()">Respaldo JSON</button>
-        <button type="button" class="btn btn-danger" onclick="cerrarSesion()">Salir</button>
-      </div>
+<!-- ==================== LOGIN ==================== -->
+<div id="vista-login">
+    <div class="login-card">
+        <h2>CONTROL DE ACCESO</h2>
+        <div id="login-error" class="error-box hidden"></div>
+        <label>Usuario:</label><input type="text" id="login-user" value="admin">
+        <label>Contraseña:</label><input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter') iniciarSesion()">
+        <button class="btn btn-full" style="background:#1e40af; margin-top:16px; padding:10px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
+    </div>
+</div>
+
+<!-- ==================== APP PRINCIPAL ==================== -->
+<div id="vista-app" class="hidden">
+    <div class="header">
+        <div class="logo-box" onclick="document.getElementById('input-logo').click()" title="Clic para cargar logo">
+            <span id="logo-placeholder">Clic para<br>Cargar Logo</span>
+            <img id="logo-img" class="hidden" alt="Logo">
+            <input type="file" id="input-logo" accept="image/*" class="hidden" onchange="cargarLogo(event)">
+        </div>
+        <h1 class="header-title">SISTEMA INTEGRAL DE INFRAESTRUCTURA TIC</h1>
+        <div class="header-right">
+            <div style="display:flex; gap:6px;">
+                <button class="btn" style="background:#059669; padding:5px 9px;" onclick="exportarRespaldoJSON()" title="Descargar copia de seguridad">💾 Respaldo</button>
+                <button class="btn" style="background:#0284c7; padding:5px 9px;" onclick="document.getElementById('input-respaldo').click()" title="Restaurar copia">📂 Restaurar</button>
+                <input type="file" id="input-respaldo" accept=".json" class="hidden" onchange="importarRespaldoJSON(event)">
+                <button id="btn-usuarios" class="btn" style="background:#4b5563; padding:5px 9px;" onclick="abrirModalUsuarios()">⚙️ Usuarios</button>
+            </div>
+            <div id="meta-display" class="meta-box" ondblclick="abrirModalEncabezado()" title="Doble clic para editar (Solo Admin)"></div>
+        </div>
     </div>
 
-    <div class="nav-tabs" id="nav-tabs">
-      <button type="button" class="tab-btn active" data-mod="equipos" onclick="cambiarModulo('equipos')">1. Equipos</button>
-      <button type="button" class="tab-btn" data-mod="software" onclick="cambiarModulo('software')">2. Software</button>
-      <button type="button" class="tab-btn" data-mod="mantenimiento" onclick="cambiarModulo('mantenimiento')">3. Mantenimiento</button>
-      <button type="button" class="tab-btn" data-mod="suministros" onclick="cambiarModulo('suministros')">4. Suministros</button>
-      <button type="button" class="tab-btn" data-mod="correos" onclick="cambiarModulo('correos')">5. Correos</button>
-      <button type="button" class="tab-btn" data-mod="muta" onclick="cambiarModulo('muta')">6. Inspección MUTA</button>
-      <button type="button" class="tab-btn" data-mod="accesos" onclick="cambiarModulo('accesos')">7. Accesos</button>
-      <button type="button" class="tab-btn" data-mod="cctv" onclick="cambiarModulo('cctv')">8. CCTV</button>
+    <!-- MENÚ PRINCIPAL -->
+    <div id="vista-menu" class="grid-menu">
+        <button class="menu-btn" style="background:#1e40af;" onclick="abrirModulo('equipos')">📦 Gestión de<br>Equipos</button>
+        <button class="menu-btn" style="background:#0284c7;" onclick="abrirModulo('software')">💿 Licencias de<br>Software</button>
+        <button class="menu-btn" style="background:#0f766e;" onclick="abrirModulo('mantenimiento')">🔧 Soporte y<br>Mantenimiento</button>
+        <button class="menu-btn" style="background:#2e7d32;" onclick="abrirModulo('suministros')">🛒 Almacén e<br>Insumos TIC</button>
+        <button class="menu-btn" style="background:#374151;" onclick="abrirModulo('correos')">📧 Correos<br>Institucionales</button>
+        <button class="menu-btn" style="background:#ea580c;" onclick="abrirModulo('inspeccion')">🔍 Inspección<br>Anual MUTA</button>
+        <button class="menu-btn" style="background:#6b21a8;" onclick="abrirModulo('accesos')">🔐 Control de<br>Accesos</button>
+        <button class="menu-btn" style="background:#4a044e;" onclick="abrirModulo('camaras')">📹 Control de<br>Cámaras CCTV</button>
+        <button class="menu-btn" style="background:#dc2626;" onclick="cerrarSesion()">❌ Salir del<br>Sistema</button>
     </div>
 
-    <div class="main-content">
-      <!-- 1. EQUIPOS -->
-      <section id="mod-equipos" class="module-panel active">
-        <div class="card">
-          <div class="card-header">
-            <h3>Gestión de Equipos</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-warn" onclick="pdfEtiquetas()">Etiquetas QR (4 Col PDF)</button>
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.equipos, 'Equipos_TIC.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('INVENTARIO DE EQUIPOS', DB.equipos, ['numero_equipo','codigo_generado','detalle','responsable','estado'])">Exportar PDF</button>
+    <!-- ==================== 1. GESTIÓN DE EQUIPOS ==================== -->
+    <div id="modulo-equipos" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>📦 GESTIÓN DE EQUIPOS</b></div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3>REGISTRAR NUEVO ÍTEM</h3>
+                <form id="form-equipo" onsubmit="registrarEquipo(event)">
+                    <label>Fecha Factura</label><input type="text" id="eq-fecha_factura" placeholder="24/12/2023">
+                    <label>Fecha Entrega</label><input type="text" id="eq-fecha_entrega" placeholder="20/06/2026">
+                    <label>Detalle Producto *</label><input type="text" id="eq-detalle" required placeholder="MONITOR 19">
+                    <label>Marca *</label><input type="text" id="eq-marca" required placeholder="LG">
+                    <label>Modelo *</label><input type="text" id="eq-modelo" required placeholder="E1911S">
+                    <label>Material</label><input type="text" id="eq-material" placeholder="PLASTICO">
+                    <label>Color *</label><input type="text" id="eq-color" required placeholder="NEGRO">
+                    <label>Estado</label><input type="text" id="eq-estado" value="OPERATIVO">
+                    <label>Área Responsable 1 *</label><input type="text" id="eq-area" required>
+                    <label>Responsable 1 *</label><input type="text" id="eq-responsable" required>
+                    <label>Área Responsable 2</label><input type="text" id="eq-area_2">
+                    <label>Responsable 2</label><input type="text" id="eq-responsable_2">
+                    <label>Área Responsable 3</label><input type="text" id="eq-area_3">
+                    <label>Responsable 3</label><input type="text" id="eq-responsable_3">
+                    <label>Serie del Producto *</label><input type="text" id="eq-serie" required>
+                    <label>Número de Equipo *</label><input type="text" id="eq-numero_equipo" required placeholder="TT0001">
+                    <label>Tipo de Entrega *</label>
+                    <select id="eq-tipo_entrega"><option>ASIGNACIÓN COMPARTIDA</option><option>PRÉSTAMO</option><option>RENOVACIÓN</option><option>ASIGNACIÓN</option></select>
+                    <label>Foto Real del Equipo</label><input type="file" id="eq-foto" accept="image/*" onchange="leerFoto(event, 'eqNueva')">
+                    <button type="submit" class="btn btn-full" style="background:#1e40af;">💾 Guardar Nuevo Ítem</button>
+                </form>
             </div>
-          </div>
-
-          <form onsubmit="guardarEquipo(event)">
-            <div class="grid-form">
-              <div class="field">
-                <label>N° Equipo *</label>
-                <input id="eq-numero" type="text" placeholder="Ej: TT0001" required />
-              </div>
-              <div class="field">
-                <label>Código Generado *</label>
-                <input id="eq-codigo" type="text" placeholder="Ej: IT_MONTT0001LOG-1234" required />
-              </div>
-              <div class="field">
-                <label>Detalle / Modelo *</label>
-                <input id="eq-detalle" type="text" placeholder="Ej: Monitor 19 pulgadas" required />
-              </div>
-              <div class="field">
-                <label>Responsable Principal *</label>
-                <input id="eq-resp1" type="text" placeholder="Ej: Juan Pérez" required />
-              </div>
-              <div class="field">
-                <label>Responsable 2 (Opcional)</label>
-                <input id="eq-resp2" type="text" placeholder="Opcional" />
-              </div>
-              <div class="field">
-                <label>Estado</label>
-                <select id="eq-estado">
-                  <option value="ACTIVO">ACTIVO</option>
-                  <option value="MANTENIMIENTO">MANTENIMIENTO</option>
-                  <option value="BAJA">BAJA</option>
-                </select>
-              </div>
+            <div class="panel-tabla">
+                <div class="search-bar">
+                    <b>🔍</b><input type="text" id="buscar-eq" placeholder="Buscar equipo..." oninput="renderEquipos()">
+                    <select id="filtro-estado-eq" style="width:165px; margin-left:auto;" onchange="renderEquipos()"><option value="ACTIVOS">OPERATIVOS / ACTIVOS</option><option value="BAJA">DADOS DE BAJA</option></select>
+                </div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#0284c7;" onclick="abrirEditarEquipo()">✏️ Editar</button>
+                    <button class="btn" style="background:#dc2626;" onclick="darBajaEquipo()">🗑️ Dar de Baja</button>
+                    <button class="btn" style="background:#2563eb;" onclick="pdfActaEquipo()">📄 Acta Entrega (PDF)</button>
+                    <button class="btn" style="background:#ea580c; margin-left:auto;" onclick="pdfEtiquetas()">🖼️ Etiquetas (4 Col)</button>
+                    <button class="btn" style="background:#22c55e;" onclick="excelEquipos()">📊 Excel</button>
+                </div>
+                <table>
+                    <thead><tr><th>Item</th><th>F. Factura</th><th>F. Entrega</th><th>Detalle</th><th>Marca</th><th>Modelo</th><th>Color</th><th>Estado</th><th>Área(s)</th><th>Responsable(s)</th><th>Serie</th><th>N° Equipo</th><th>Código</th></tr></thead>
+                    <tbody id="tbody-equipos"></tbody>
+                </table>
             </div>
-            <button type="submit" class="btn btn-primary">Guardar Equipo</button>
-          </form>
         </div>
-
-        <div class="card">
-          <h3>Listado de Equipos y Enlace QR</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>N° Equipo</th>
-                  <th>Código</th>
-                  <th>Detalle</th>
-                  <th>Responsables</th>
-                  <th>Estado</th>
-                  <th>Enlace QR / Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-equipos"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. SOFTWARE -->
-      <section id="mod-software" class="module-panel">
-        <div class="card">
-          <div class="card-header">
-            <h3>Control de Software y Licencias</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.software, 'Software_TIC.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('INVENTARIO DE SOFTWARE', DB.software, ['nombre','version','equipo','responsable','vencimiento'])">Exportar PDF</button>
-            </div>
-          </div>
-          <form onsubmit="agregarSimple(event, 'software', ['nombre','version','equipo','responsable','vencimiento'])">
-            <div class="grid-form">
-              <div class="field"><label>Software *</label><input id="sw-nombre" required /></div>
-              <div class="field"><label>Versión / Licencia</label><input id="sw-version" /></div>
-              <div class="field"><label>Equipo</label><input id="sw-equipo" /></div>
-              <div class="field"><label>Responsable</label><input id="sw-responsable" /></div>
-              <div class="field"><label>Vencimiento</label><input id="sw-vencimiento" type="date" /></div>
-            </div>
-            <button type="submit" class="btn btn-primary">Registrar Software</button>
-          </form>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Software</th><th>Versión</th><th>Equipo</th><th>Responsable</th><th>Vencimiento</th><th>Acción</th></tr></thead>
-              <tbody id="tbody-software"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 3. MANTENIMIENTO -->
-      <section id="mod-mantenimiento" class="module-panel">
-        <div class="card">
-          <div class="card-header">
-            <h3>Solicitudes Pendientes de Usuarios (Supabase)</h3>
-            <button type="button" class="btn btn-secondary" onclick="cargarSolicitudesSupabase()">Actualizar Solicitudes</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Código Equipo</th>
-                  <th>Responsable</th>
-                  <th>Razón</th>
-                  <th>Estado</th>
-                  <th>Acción</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-solicitudes-qr">
-                <tr><td colspan="6">Sin solicitudes cargadas aún.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h3>Registro y Ejecución de Mantenimiento</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.mantenimiento, 'Mantenimiento_TIC.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('REPORTE DE MANTENIMIENTO', DB.mantenimiento, ['fecha','codigo','responsable','razon','trabajo_realizado','estado'])">Exportar PDF</button>
-            </div>
-          </div>
-          <form onsubmit="guardarMantenimiento(event)">
-            <div class="grid-form">
-              <div class="field"><label>Fecha *</label><input id="mant-fecha" type="date" required /></div>
-              <div class="field"><label>Código del Equipo *</label><input id="mant-codigo" required /></div>
-              <div class="field"><label>Responsable *</label><input id="mant-responsable" required /></div>
-              <div class="field"><label>Razón de la Solicitud *</label><input id="mant-razon" required /></div>
-              <div class="field"><label>Trabajo Realizado *</label><input id="mant-trabajo" required /></div>
-              <div class="field">
-                <label>Estado</label>
-                <select id="mant-estado">
-                  <option value="COMPLETADO">COMPLETADO</option>
-                  <option value="EN PROCESO">EN PROCESO</option>
-                </select>
-              </div>
-            </div>
-            <button type="submit" class="btn btn-success">Guardar Mantenimiento</button>
-          </form>
-        </div>
-
-        <div class="card">
-          <h3>Historial de Mantenimientos</h3>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Fecha</th><th>Código</th><th>Responsable</th><th>Razón</th><th>Trabajo Realizado</th><th>Estado</th><th>Acción</th></tr></thead>
-              <tbody id="tbody-mantenimiento"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. SUMINISTROS -->
-      <section id="mod-suministros" class="module-panel">
-        <div class="card">
-          <div class="card-header">
-            <h3>Suministros TIC</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.suministros, 'Suministros_TIC.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('INVENTARIO DE SUMINISTROS', DB.suministros, ['insumo','cantidad','ubicacion','observacion'])">Exportar PDF</button>
-            </div>
-          </div>
-          <form onsubmit="agregarSimple(event, 'suministros', ['insumo','cantidad','ubicacion','observacion'])">
-            <div class="grid-form">
-              <div class="field"><label>Insumo *</label><input id="sum-insumo" required /></div>
-              <div class="field"><label>Cantidad *</label><input id="sum-cantidad" type="number" min="0" required /></div>
-              <div class="field"><label>Ubicación</label><input id="sum-ubicacion" /></div>
-              <div class="field"><label>Observación</label><input id="sum-observacion" /></div>
-            </div>
-            <button type="submit" class="btn btn-primary">Guardar Suministro</button>
-          </form>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Insumo</th><th>Cantidad</th><th>Ubicación</th><th>Observación</th><th>Acción</th></tr></thead>
-              <tbody id="tbody-suministros"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. CORREOS -->
-      <section id="mod-correos" class="module-panel">
-        <div class="card">
-          <div class="card-header">
-            <h3>Cuentas de Correo Corporativo</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.correos, 'Correos_TIC.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('CORREOS CORPORATIVOS', DB.correos, ['correo','usuario','area','estado'])">Exportar PDF</button>
-            </div>
-          </div>
-          <form onsubmit="agregarSimple(event, 'correos', ['correo','usuario','area','estado'])">
-            <div class="grid-form">
-              <div class="field"><label>Correo *</label><input id="cor-correo" type="email" required /></div>
-              <div class="field"><label>Usuario *</label><input id="cor-usuario" required /></div>
-              <div class="field"><label>Área</label><input id="cor-area" /></div>
-              <div class="field"><label>Estado</label><select id="cor-estado"><option value="ACTIVO">ACTIVO</option><option value="SUSPENDIDO">SUSPENDIDO</option></select></div>
-            </div>
-            <button type="submit" class="btn btn-primary">Guardar Correo</button>
-          </form>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Correo</th><th>Usuario</th><th>Área</th><th>Estado</th><th>Acción</th></tr></thead>
-              <tbody id="tbody-correos"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. INSPECCIÓN MUTA -->
-      <section id="mod-muta" class="module-panel">
-        <div class="card">
-          <div class="card-header">
-            <h3>Inspección MUTA</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.muta, 'Inspeccion_MUTA.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('INSPECCION MUTA', DB.muta, ['fecha','equipo','inspector','hallazgo','estado'])">Exportar PDF</button>
-            </div>
-          </div>
-          <form onsubmit="agregarSimple(event, 'muta', ['fecha','equipo','inspector','hallazgo','estado'])">
-            <div class="grid-form">
-              <div class="field"><label>Fecha *</label><input id="mut-fecha" type="date" required /></div>
-              <div class="field"><label>Equipo *</label><input id="mut-equipo" required /></div>
-              <div class="field"><label>Inspector *</label><input id="mut-inspector" required /></div>
-              <div class="field"><label>Hallazgo</label><input id="mut-hallazgo" /></div>
-              <div class="field"><label>Estado</label><select id="mut-estado"><option value="CONFORME">CONFORME</option><option value="OBSERVADO">OBSERVADO</option></select></div>
-            </div>
-            <button type="submit" class="btn btn-primary">Guardar Inspección</button>
-          </form>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Fecha</th><th>Equipo</th><th>Inspector</th><th>Hallazgo</th><th>Estado</th><th>Acción</th></tr></thead>
-              <tbody id="tbody-muta"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 7. ACCESOS -->
-      <section id="mod-accesos" class="module-panel">
-        <div class="card">
-          <div class="card-header">
-            <h3>Control de Accesos y Permisos</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.accesos, 'Accesos_TIC.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('CONTROL DE ACCESOS', DB.accesos, ['usuario','sistema','rol','estado'])">Exportar PDF</button>
-            </div>
-          </div>
-          <form onsubmit="agregarSimple(event, 'accesos', ['usuario','sistema','rol','estado'])">
-            <div class="grid-form">
-              <div class="field"><label>Usuario *</label><input id="acc-usuario" required /></div>
-              <div class="field"><label>Sistema / Recurso *</label><input id="acc-sistema" required /></div>
-              <div class="field"><label>Rol / Permiso</label><input id="acc-rol" /></div>
-              <div class="field"><label>Estado</label><select id="acc-estado"><option value="ACTIVO">ACTIVO</option><option value="REVOCADO">REVOCADO</option></select></div>
-            </div>
-            <button type="submit" class="btn btn-primary">Guardar Acceso</button>
-          </form>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Usuario</th><th>Sistema</th><th>Rol</th><th>Estado</th><th>Acción</th></tr></thead>
-              <tbody id="tbody-accesos"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 8. CCTV -->
-      <section id="mod-cctv" class="module-panel">
-        <div class="card">
-          <div class="card-header">
-            <h3>Mapeo y Estado CCTV</h3>
-            <div class="topbar-actions">
-              <button type="button" class="btn btn-success" onclick="exportarExcel(DB.cctv, 'CCTV_TIC.xlsx')">Exportar Excel</button>
-              <button type="button" class="btn btn-primary" onclick="pdfListaGenerica('REPORTE CCTV', DB.cctv, ['camara','ubicacion','nvr','estado'])">Exportar PDF</button>
-            </div>
-          </div>
-          <form onsubmit="agregarSimple(event, 'cctv', ['camara','ubicacion','nvr','estado'])">
-            <div class="grid-form">
-              <div class="field"><label>Cámara / Código *</label><input id="cam-camara" required /></div>
-              <div class="field"><label>Ubicación *</label><input id="cam-ubicacion" required /></div>
-              <div class="field"><label>NVR / DVR</label><input id="cam-nvr" /></div>
-              <div class="field"><label>Estado</label><select id="cam-estado"><option value="OPERATIVA">OPERATIVA</option><option value="SIN SEÑAL">SIN SEÑAL</option></select></div>
-            </div>
-            <button type="submit" class="btn btn-primary">Guardar Cámara</button>
-          </form>
-        </div>
-        <div class="card">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Cámara</th><th>Ubicación</th><th>NVR</th><th>Estado</th><th>Acción</th></tr></thead>
-              <tbody id="tbody-cctv"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
     </div>
-  </div>
 
-  <script>
-    // Configuración Supabase y GitHub Pages
-    const SUPABASE_URL = "https://yghrrtetuscmtnepfphn.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_S7sekUwDpC0oC_e9EISQPQ_ap1PJYTM";
-    const URL_BASE_GITHUB_PAGES = "https://niniferchachita.github.io/sistema-tic-transtundayme/";
+    <!-- ==================== 2. LICENCIAS DE SOFTWARE ==================== -->
+    <div id="modulo-software" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>💿 LICENCIAS DE SOFTWARE</b></div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3>REGISTRAR SOFTWARE / LICENCIA</h3>
+                <form id="form-sw" onsubmit="guardarSoftware(event)">
+                    <label>Vincular a Equipo *</label><select id="sw-equipo" required></select>
+                    <label>Nombre del Software *</label><input type="text" id="sw-nombre" required placeholder="Windows 11 Pro / Office 365">
+                    <label>Versión *</label><input type="text" id="sw-version" required placeholder="23H2 / 2021">
+                    <label>Tipo de Licencia *</label><input type="text" id="sw-tipo" required placeholder="OEM / Retail / Suscripción">
+                    <label>Clave de Producto (Serial)</label><input type="text" id="sw-clave" placeholder="XXXXX-XXXXX-XXXXX">
+                    <label>Vigencia / Renovación *</label>
+                    <select id="sw-periodicidad" onchange="toggleVencSW()">
+                        <option>PAGO ÚNICO (UNA SOLA VEZ)</option><option>RENOVACIÓN ANUAL</option><option>RENOVACIÓN MENSUAL</option>
+                    </select>
+                    <label>Fecha Activación (DD/MM/AAAA) *</label><input type="text" id="sw-f_act" required placeholder="18/07/2026">
+                    <label>Fecha Vencimiento (DD/MM/AAAA)</label><input type="text" id="sw-f_venc" value="N/A" disabled>
+                    <button type="submit" class="btn btn-full" style="background:#10b981;">💿 Guardar Licencia</button>
+                </form>
+            </div>
+            <div class="panel-tabla">
+                <div class="search-bar"><b>🔍</b><input type="text" id="buscar-sw" placeholder="Buscar equipo, software o serial..." oninput="renderSoftware()"></div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#dc2626;" onclick="eliminarSoftware()">🗑️ Dar de Baja Licencia</button>
+                    <button class="btn" style="background:#2563eb;" onclick="pdfSoftwareGeneral()">📄 Reporte General (PDF)</button>
+                </div>
+                <table>
+                    <thead><tr><th>ID</th><th>Equipo Vinculado</th><th>Software</th><th>Versión</th><th>Tipo Licencia</th><th>Serial</th><th>Vencimiento</th><th>Estado</th></tr></thead>
+                    <tbody id="tbody-sw"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
-    const supabaseClient = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    <!-- ==================== 3. SOPORTE Y MANTENIMIENTO ==================== -->
+    <div id="modulo-mantenimiento" class="modulo-vista hidden">
+        <div class="top-bar">
+            <button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button>
+            <b>🔧 SOPORTE Y MANTENIMIENTO</b>
+            <button class="btn" style="background:#0f766e;" onclick="copiarLinkSolicitud()">🔗 Copiar Link para Usuarios</button>
+        </div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3>REGISTRO DE SOPORTE</h3>
+                <form id="form-maint" onsubmit="guardarMantenimiento(event)">
+                    <input type="hidden" id="mt-edit-id">
+                    <input type="hidden" id="mt-sol-id">
+                    <label>Fecha (DD/MM/AAAA) *</label><input type="text" id="mt-fecha" required>
+                    <label>Apartado *</label>
+                    <select id="mt-apartado"><option>MANTENIMIENTO DE EQUIPOS</option><option>MANTENIMIENTO DE IMPRESORAS</option></select>
+                    <label>Equipo (Código o N° Equipo) *</label><input type="text" id="mt-equipo" list="lista-equipos-mt" required placeholder="Ej: IT_MONTT0001LOG-1234 o TT0001">
+                    <datalist id="lista-equipos-mt"></datalist>
+                    <label>Tipo de Trabajo *</label>
+                    <select id="mt-tipo"><option>MANTENIMIENTO PREVENTIVO</option><option>MANTENIMIENTO CORRECTIVO</option><option>RECARGA DE TINTA</option><option>RECARGA DE TONER</option></select>
+                    <label>Suministro Utilizado (Opcional)</label>
+                    <div style="display:flex; gap:5px;">
+                        <select id="mt-suministro" style="flex:1;"></select>
+                        <input type="number" id="mt-cant" value="0" min="0" style="width:65px;">
+                    </div>
+                    <label>Razón del Mantenimiento *</label><textarea id="mt-razon" required></textarea>
+                    <label>Descripción / Procedimiento *</label><textarea id="mt-desc" required></textarea>
+                    <label>Observación para el Usuario</label><textarea id="mt-obs-user"></textarea>
+                    <label>Nombre del Solicitante / Responsable (Firma) *</label><input type="text" id="mt-solicitante" required>
+                    <button type="submit" id="btn-save-maint" class="btn btn-full" style="background:#1e40af;">🔧 Registrar Servicio</button>
+                </form>
+            </div>
+            <div class="panel-tabla">
+                <div id="panel-solicitudes-pendientes" class="bandeja-pendientes hidden">
+                    <h4>📥 SOLICITUDES PENDIENTES DE USUARIOS (<span id="count-sol-pendientes">0</span>)</h4>
+                    <div id="lista-sol-pendientes"></div>
+                </div>
+                <div class="search-bar">
+                    <b>🔍</b><input type="text" id="buscar-mt" placeholder="Buscar equipo, trabajo..." oninput="renderMantenimiento()">
+                    <b style="margin-left:auto;">Mes/Año:</b>
+                    <select id="mt-mes" style="width:65px;"><option>01</option><option>02</option><option>03</option><option>04</option><option>05</option><option>06</option><option>07</option><option>08</option><option>09</option><option>10</option><option>11</option><option>12</option></select>
+                    <select id="mt-anio" style="width:75px;"><option>2025</option><option selected>2026</option><option>2027</option><option>2028</option></select>
+                </div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#2563eb;" onclick="pdfMaintIndividual()">📄 Reporte Técnico (PDF)</button>
+                    <button class="btn" style="background:#ea580c;" onclick="editarMantenimiento()">✏️ Editar</button>
+                    <button class="btn" style="background:#dc2626;" onclick="eliminarMantenimiento()">🗑️ Eliminar</button>
+                    <button class="btn" style="background:#be123c; margin-left:auto;" onclick="pdfMaintMensual()">📕 Reporte Mensual (PDF)</button>
+                </div>
+                <table>
+                    <thead><tr><th>ID</th><th>Fecha</th><th>Apartado</th><th>Código Equipo</th><th>Tipo Trabajo</th><th>Razón / Procedimiento</th></tr></thead>
+                    <tbody id="tbody-mt"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
-    const STORAGE_KEY = "tic_transtundayme_db_v1";
-    let DB = cargarDB();
-    let solicitudActivaId = null;
+    <!-- ==================== 4. ALMACÉN E INSUMOS TIC ==================== -->
+    <div id="modulo-suministros" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>🛒 ALMACÉN E INSUMOS TIC</b></div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3>GESTIÓN DE SUMINISTROS</h3>
+                <label>Nombre Material/Insumo *</label><input type="text" id="sum-nombre" placeholder="Tóner HP 85A">
+                <label>Categoría *</label>
+                <select id="sum-cat"><option>TINTAS / TÓNER</option><option>PERIFÉRICOS</option><option>CABLEADO STRUCT</option><option>REPUESTOS HW</option><option>SOFTWARE</option><option>OTROS</option></select>
+                <label>Cantidad Stock *</label><input type="number" id="sum-stock" value="0" min="0">
+                <label>Ubicación Bodega</label><input type="text" id="sum-ubicacion" placeholder="Estante A-Sistemas">
+                <button class="btn btn-full" style="background:#1e40af;" onclick="guardarSuministro()">💾 Guardar Insumo Nuevo</button>
+                <button class="btn btn-full" style="background:#059669;" onclick="sumarStock()">➕ Sumar Stock al Seleccionado</button>
+                <hr>
+                <label style="color:#dc2626;">📉 DESCONTAR DEL STOCK</label>
+                <input type="number" id="sum-desc-cant" value="1" min="1">
+                <label>Motivo / Justificación *</label><input type="text" id="sum-desc-motivo" placeholder="Cambio en Of. Logística">
+                <button class="btn btn-full" style="background:#dc2626;" onclick="descontarStock()">📉 Descontar Seleccionado</button>
+                <hr>
+                <button class="btn btn-full" style="background:#16a34a;" onclick="pdfEgresos('TRIMESTRAL')">📊 Reporte Trimestral (PDF)</button>
+                <button class="btn btn-full" style="background:#15803d;" onclick="pdfEgresos('ANUAL')">📊 Reporte Anual (PDF)</button>
+                <button class="btn" style="background:#ea580c; width:100%; justify-content:center; margin-top:8px;" onclick="pdfSolicitudCompra()">📄 Solicitud Compra Gerencia (PDF)</button>
+            </div>
+            <div class="panel-tabla">
+                <div class="search-bar"><b>🔍</b><input type="text" id="buscar-sum" placeholder="Filtrar insumos..." oninput="renderSuministros()"></div>
+                <table>
+                    <thead><tr><th>ID</th><th>Nombre Material</th><th>Categoría</th><th>Stock</th><th>Ubicación</th><th>Últ. Actualización</th></tr></thead>
+                    <tbody id="tbody-sum"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
-    function cargarDB() {
-      const defecto = {
-        equipos: [
-          {
-            id: 1,
-            numero_equipo: "TT0001",
-            codigo_generado: "IT_MONTT0001LOG-1234",
-            detalle: "Monitor 19 pulgadas",
-            responsable: "JUAN PEREZ",
-            responsable_2: "",
-            estado: "ACTIVO"
-          }
-        ],
-        software: [],
-        mantenimiento: [],
-        suministros: [],
-        correos: [],
-        muta: [],
-        accesos: [],
-        cctv: []
-      };
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? { ...defecto, ...JSON.parse(raw) } : defecto;
-      } catch {
-        return defecto;
-      }
+    <!-- ==================== 5. CORREOS INSTITUCIONALES ==================== -->
+    <div id="modulo-correos" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>📧 CORREOS INSTITUCIONALES</b></div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3>ASIGNACIÓN DE CORREO</h3>
+                <form id="form-cr" onsubmit="guardarCorreo(event)">
+                    <label>Fecha Solicitud</label><input type="text" id="cr-f_sol">
+                    <label>Departamento / Área</label><input type="text" id="cr-dep">
+                    <label>Supervisor</label><input type="text" id="cr-sup">
+                    <label>Cargo Supervisor</label><input type="text" id="cr-csup">
+                    <label>Usuario Final 1 *</label><input type="text" id="cr-u1" required>
+                    <label>Cédula U1</label><input type="text" id="cr-c1">
+                    <label>Cargo U1</label><input type="text" id="cr-ca1">
+                    <label>Usuario Final 2 (Opcional)</label><input type="text" id="cr-u2">
+                    <label>Cédula U2</label><input type="text" id="cr-c2">
+                    <label>Cargo U2</label><input type="text" id="cr-ca2">
+                    <label>Dirección Correo *</label><input type="text" id="cr-correo" required placeholder="it@transtundayme.com">
+                    <label>Contraseña Inicial *</label><input type="text" id="cr-clave" required>
+                    <label>Fecha Activación</label><input type="text" id="cr-f_act">
+                    <label>Observaciones</label><input type="text" id="cr-obs">
+                    <button type="submit" class="btn btn-full" style="background:#1e40af;">📧 Registrar Cuenta</button>
+                </form>
+            </div>
+            <div class="panel-tabla">
+                <div class="search-bar">
+                    <b>🔍</b><input type="text" id="buscar-cr" placeholder="Buscar nombre, cédula o correo..." oninput="renderCorreos()">
+                    <select id="filtro-cr" style="width:160px; margin-left:auto;" onchange="renderCorreos()"><option value="ACTIVO">SOLO ACTIVOS</option><option value="DESVINCULADO">SOLO DESVINCULADOS</option><option value="TODOS">VER TODOS</option></select>
+                </div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#ea580c;" onclick="desvincularCorreo()">🔗 Desvincular</button>
+                    <button class="btn" style="background:#dc2626;" onclick="eliminarCorreo()">🗑️ Eliminar</button>
+                    <button class="btn" style="background:#2563eb;" onclick="pdfActaCorreo()">📄 Emitir Acta (PDF)</button>
+                    <button class="btn" style="background:#10b981; margin-left:auto;" onclick="excelCorreos()">📊 Excel</button>
+                </div>
+                <table>
+                    <thead><tr><th>ID</th><th>F. Solicitud</th><th>Usuario(s)</th><th>Cédula(s)</th><th>Cargo(s)</th><th>Correo</th><th>Clave</th><th>Activación</th><th>Estado</th></tr></thead>
+                    <tbody id="tbody-cr"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 6. INSPECCIÓN ANUAL MUTA ==================== -->
+    <div id="modulo-inspeccion" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>🔍 INSPECCIÓN ANUAL MUTA-TIC</b></div>
+        <div class="layout-modulo">
+            <div class="panel-form" style="width:370px;">
+                <h3>EVALUACIÓN ANUAL MUTA-TIC</h3>
+                <label>Fecha Inspección</label><input type="text" id="insp-fecha">
+                <label>Código Equipo *</label><select id="insp-equipo"></select>
+                <div id="muta-lista-campos"></div>
+                <label>Conclusiones Generales</label><textarea id="insp-conclusiones"></textarea>
+                <button class="btn btn-full" style="background:#1e40af;" onclick="guardarInspeccion()">💾 Registrar Matriz MUTA-TIC</button>
+            </div>
+            <div class="panel-tabla">
+                <div class="search-bar">
+                    <b>🔍</b><input type="text" id="buscar-insp" placeholder="Filtrar por código o dictamen..." oninput="renderInspecciones()">
+                    <select id="insp-anio" style="width:80px; margin-left:auto;"><option>2025</option><option selected>2026</option><option>2027</option><option>2028</option></select>
+                </div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#2563eb;" onclick="pdfInspeccionIndividual()">📄 PDF Individual</button>
+                    <button class="btn" style="background:#b91010; margin-left:auto;" onclick="pdfInspeccionAnual()">📊 Reporte Resumido Anual (PDF)</button>
+                </div>
+                <table>
+                    <thead><tr><th>ID</th><th>Fecha</th><th>Código Equipo</th><th>Conformes (C)</th><th>No Conformes (NC)</th><th>Conclusiones</th></tr></thead>
+                    <tbody id="tbody-insp"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 7. CONTROL DE ACCESOS ==================== -->
+    <div id="modulo-accesos" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>🔐 CONTROL DE ACCESOS</b></div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3>MATRIZ DE SEGURIDAD</h3>
+                <form id="form-acc" onsubmit="guardarAcceso(event)">
+                    <label>Software o Recurso *</label><input type="text" id="acc-recurso" required placeholder="ERP / DVR Servidores">
+                    <label>Usuario / Login *</label><input type="text" id="acc-user" required>
+                    <label>Contraseña *</label><input type="password" id="acc-pass" required>
+                    <label>Responsable Cuenta *</label><input type="text" id="acc-resp" required>
+                    <label>Criticidad *</label><select id="acc-crit"><option>BAJA</option><option>MEDIA</option><option>ALTA</option><option>CRÍTICA</option></select>
+                    <label>Permiso Otorgado *</label><select id="acc-tipo"><option>SÓLO LECTURA</option><option>MODIFICACIÓN / OPERADOR</option><option>ADMINISTRADOR TOTAL</option></select>
+                    <label>Vincular Equipo (Opcional)</label><select id="acc-eq"></select>
+                    <label>Observaciones</label><textarea id="acc-obs"></textarea>
+                    <button type="submit" class="btn btn-full" style="background:#1e40af;">🔒 Autorizar Acceso</button>
+                </form>
+            </div>
+            <div class="panel-tabla">
+                <div class="search-bar"><b>🔍</b><input type="text" id="buscar-acc" placeholder="Buscar recurso, usuario, responsable..." oninput="renderAccesos()"></div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#dc2626;" onclick="revocarAcceso()">🗑️ Revocar Acceso</button>
+                    <button class="btn" style="background:#10b981; margin-left:auto;" onclick="excelAccesos()">📊 Descargar Matriz (Excel)</button>
+                </div>
+                <table>
+                    <thead><tr><th>ID</th><th>Recurso</th><th>Usuario</th><th>Clave</th><th>Criticidad</th><th>Permiso</th><th>Resp. Cuenta</th><th>Equipo</th><th>Resp. Equipo</th><th>Fecha</th></tr></thead>
+                    <tbody id="tbody-acc"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 8. CONTROL DE CÁMARAS CCTV ==================== -->
+    <div id="modulo-camaras" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>📹 CONTROL Y POSICIONAMIENTO DE CÁMARAS CCTV</b></div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3>CÁMARAS EN INVENTARIO</h3>
+                <div style="max-height:160px; overflow-y:auto; margin-bottom:8px;">
+                    <table>
+                        <thead><tr><th>N° Equipo</th><th>Modelo</th><th>Estado</th></tr></thead>
+                        <tbody id="tbody-cam"></tbody>
+                    </table>
+                </div>
+                <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px;">
+                    <button class="btn" style="background:#ea580c; flex:1;" onclick="quitarPinCamara()">📍 Quitar Pin</button>
+                    <button class="btn" style="background:#dc2626; flex:1;" onclick="eliminarCamara()">❌ Eliminar</button>
+                </div>
+                <label>Cargar Imagen del Croquis / Plano:</label>
+                <input type="file" accept="image/*" onchange="cargarPlanoCCTV(event)">
+                <hr>
+                <h3>🆕 INVENTARIAR CÁMARA</h3>
+                <label>N° Equipo *</label><input type="text" id="cam-num" placeholder="TT0038">
+                <label>Modelo *</label><input type="text" id="cam-mod" placeholder="DOMO IP 4MP">
+                <label>Nombre en NVR</label><input type="text" id="cam-nvr">
+                <label>Ubicación Física</label><input type="text" id="cam-ubi">
+                <button class="btn btn-full" style="background:#16a34a;" onclick="guardarCamara()">💾 Registrar Cámara</button>
+                <button class="btn btn-full" style="background:#1e40af;" onclick="pdfCamaras()">🖨️ Generar Reporte PDF</button>
+            </div>
+            <div class="panel-tabla">
+                <div style="font-size:12px; margin-bottom:6px; color:#1e40af; font-weight:bold;">💡 Selecciona una cámara a la izquierda y haz clic en el plano para posicionarla. Doble clic sobre un pin muestra su ficha.</div>
+                <div class="canvas-wrap"><canvas id="canvas-cctv" width="820" height="500"></canvas></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODALES ==================== -->
+<div id="modal-encabezado" class="modal-bg hidden"><div class="modal-box">
+    <h3>DATOS DEL DOCUMENTO OFICIAL</h3>
+    <label>Código:</label><input type="text" id="enc-codigo">
+    <label>SGCS:</label><input type="text" id="enc-sgcs">
+    <label>Revisión:</label><input type="text" id="enc-revision">
+    <label>Fecha:</label><input type="text" id="enc-fecha">
+    <button class="btn btn-full" style="background:#10b981;" onclick="guardarEncabezado()">Actualizar</button>
+    <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cancelar</button>
+</div></div>
+
+<div id="modal-usuarios" class="modal-bg hidden"><div class="modal-box">
+    <h3>GESTIÓN DE USUARIOS</h3>
+    <p id="lbl-user-activo" style="text-align:center; font-weight:bold; font-size:12px;"></p>
+    <label>Contraseña Actual:</label><input type="password" id="pass-actual">
+    <label>Nueva Contraseña (mín. 5):</label><input type="password" id="pass-nueva">
+    <label>Confirmar Nueva:</label><input type="password" id="pass-conf">
+    <button class="btn btn-full" style="background:#10b981;" onclick="cambiarContrasena()">Actualizar Contraseña</button>
+    <div id="seccion-crear-usuario" style="margin-top:12px; border-top:1px solid #cbd5e1; padding-top:8px;">
+        <label>Nuevo Usuario Estándar:</label><input type="text" id="new-user">
+        <label>Contraseña Inicial:</label><input type="password" id="new-pass">
+        <button class="btn btn-full" style="background:#1e40af;" onclick="crearUsuario()">💾 Guardar Usuario</button>
+    </div>
+    <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cerrar</button>
+</div></div>
+
+<div id="modal-editar-eq" class="modal-bg hidden"><div class="modal-box">
+    <h3>EDITAR EQUIPO</h3>
+    <input type="hidden" id="ed-id">
+    <label>F. Factura</label><input type="text" id="ed-fecha_factura">
+    <label>F. Entrega</label><input type="text" id="ed-fecha_entrega">
+    <label>Detalle *</label><input type="text" id="ed-detalle">
+    <label>Marca *</label><input type="text" id="ed-marca">
+    <label>Modelo *</label><input type="text" id="ed-modelo">
+    <label>Material</label><input type="text" id="ed-material">
+    <label>Color *</label><input type="text" id="ed-color">
+    <label>Estado</label><input type="text" id="ed-estado">
+    <label>Área 1 *</label><input type="text" id="ed-area">
+    <label>Responsable 1 *</label><input type="text" id="ed-responsable">
+    <label>Área 2</label><input type="text" id="ed-area_2">
+    <label>Responsable 2</label><input type="text" id="ed-responsable_2">
+    <label>Área 3</label><input type="text" id="ed-area_3">
+    <label>Responsable 3</label><input type="text" id="ed-responsable_3">
+    <label>Serie *</label><input type="text" id="ed-serie">
+    <label>N° Equipo *</label><input type="text" id="ed-numero_equipo">
+    <label>Tipo Entrega</label><select id="ed-tipo_entrega"><option>ASIGNACIÓN COMPARTIDA</option><option>PRÉSTAMO</option><option>RENOVACIÓN</option><option>ASIGNACIÓN</option></select>
+    <label>Cambiar Foto</label><input type="file" accept="image/*" onchange="leerFoto(event, 'eqEd')">
+    <button class="btn btn-full" style="background:#0284c7;" onclick="guardarEdicionEquipo()">💾 Guardar Cambios</button>
+    <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cancelar</button>
+</div></div>
+
+<script>
+// =========================================================================
+// BASE DE DATOS GRATIS EN LA NUBE (SUPABASE)
+// Pega aquí tu URL y ANON KEY de Supabase para que las solicitudes de
+// usuarios lleguen en tiempo real a tu navegador desde cualquier lugar.
+// =========================================================================
+const SUPABASE_URL = "";
+const SUPABASE_ANON_KEY = "";
+const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const HOY = () => { const d = new Date(); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; };
+const COMPONENTES_MUTA = [
+    ["01","HARDWARE","CPU / Unidad Central"],["02","HARDWARE","Monitor / Pantalla"],["03","HARDWARE","Teclado y Mouse"],
+    ["04","HARDWARE","Almacenamiento"],["05","HARDWARE","Memoria RAM"],["06","HARDWARE","Cableado y Energía"],["07","HARDWARE","Periféricos"],
+    ["08","SOFTWARE","Sistema Operativo"],["09","SOFTWARE","Licenciamiento S.O."],["10","SOFTWARE","Suite Ofimática"],
+    ["11","SOFTWARE","Software de Terceros"],["12","SOFTWARE","Optimización de Disco"],["13","SOFTWARE","Arranque / Startup"],
+    ["14","SEGURIDAD","Antivirus / Endpoint"],["15","SEGURIDAD","Firewall Local"],["16","SEGURIDAD","Copias de Seguridad"],["17","SEGURIDAD","Gestión de Privilegios"]
+];
+
+let DB = JSON.parse(localStorage.getItem("tic_sistema_completo") || "null") || {
+    formato: { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" },
+    usuarios: [{ usuario: "admin", contrasena: "transtundayme2026", rol: "ADMINISTRADOR" }],
+    equipos: [], software: [], mantenimientos: [], solicitudes_mant: [], suministros: [], egresos: [], correos: [], inspecciones: [], accesos: [], camaras: [], pines: {}
+};
+if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
+const guardarDB = () => localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+
+let userActivo = null, sel = { eq:null, sw:null, mt:null, sum:null, cr:null, insp:null, acc:null, cam:null };
+let fotosTemp = { eqNueva: "", eqEd: "" };
+
+// Detectar si el enlace es para usuarios (?solicitud=1 o #solicitud)
+const esModoSolicitudUsuario = () => new URLSearchParams(window.location.search).get("solicitud") === "1" || window.location.hash === "#solicitud";
+
+window.addEventListener("DOMContentLoaded", () => {
+    if (esModoSolicitudUsuario()) {
+        document.getElementById("vista-login").classList.add("hidden");
+        document.getElementById("vista-app").classList.add("hidden");
+        document.getElementById("vista-solicitud-usuario").classList.remove("hidden");
+    }
+});
+
+// ==================== SOLICITUDES DE USUARIOS ====================
+async function enviarSolicitudUsuario(e) {
+    e.preventDefault();
+    const codigo = document.getElementById("sol-codigo").value.trim().toUpperCase();
+    const responsable = document.getElementById("sol-responsable").value.trim().toUpperCase();
+    const razon = document.getElementById("sol-razon").value.trim().toUpperCase();
+    const okBox = document.getElementById("sol-msg-ok"), errBox = document.getElementById("sol-msg-err");
+    okBox.classList.add("hidden"); errBox.classList.add("hidden");
+
+    const nuevaSol = { id: Date.now(), fecha: HOY(), codigo, responsable, razon, estado: "PENDIENTE" };
+
+    if (sb) {
+        const { error } = await sb.from("solicitudes_mantenimiento").insert([nuevaSol]);
+        if (error) { errBox.textContent = "No se pudo enviar la solicitud: " + error.message; errBox.classList.remove("hidden"); return; }
+    } else {
+        DB.solicitudes_mant.unshift(nuevaSol);
+        guardarDB();
     }
 
-    function guardarDB() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+    document.getElementById("form-solicitud-usuario").reset();
+    okBox.textContent = "✅ Solicitud enviada correctamente. El área de Sistemas la revisará y procederá con el mantenimiento.";
+    okBox.classList.remove("hidden");
+}
+
+function copiarLinkSolicitud() {
+    const base = window.location.href.split("?")[0].split("#")[0];
+    const link = `${base}?solicitud=1`;
+    navigator.clipboard?.writeText(link);
+    prompt("Copia y envía este enlace a los usuarios para que soliciten mantenimiento:", link);
+}
+
+async function obtenerSolicitudesPendientes() {
+    if (sb) {
+        const { data } = await sb.from("solicitudes_mantenimiento").select("*").eq("estado", "PENDIENTE").order("id", { ascending: false });
+        return data || [];
     }
+    return DB.solicitudes_mant.filter(s => s.estado === "PENDIENTE");
+}
 
-    // Lectura de parámetros QR (?solicitud=1)
-    function obtenerDatosEquipoDesdeURL() {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("solicitud") !== "1") return null;
-
-      const eqParam = (params.get("eq") || "").trim();
-      const codParam = (params.get("cod") || "").trim();
-      const detParam = (params.get("det") || "").trim();
-      const respParam = (params.get("resp") || "").trim();
-
-      const encontrado = (DB.equipos || []).find(item =>
-        (eqParam && String(item.numero_equipo || "").toUpperCase() === eqParam.toUpperCase()) ||
-        (codParam && String(item.codigo_generado || "").toUpperCase() === codParam.toUpperCase())
-      );
-
-      return {
-        numero_equipo: eqParam || (encontrado ? encontrado.numero_equipo : "") || "SIN N°",
-        codigo_generado: codParam || (encontrado ? encontrado.codigo_generado : "") || "SIN CÓDIGO",
-        detalle: detParam || (encontrado ? encontrado.detalle : "") || "EQUIPO REGISTRADO",
-        responsable: respParam || (
-          encontrado
-            ? [encontrado.responsable, encontrado.responsable_2].filter(Boolean).join(" / ")
-            : "NO REGISTRADO"
-        )
-      };
-    }
-
-    function inicializarModoQR() {
-      const datos = obtenerDatosEquipoDesdeURL();
-      if (!datos) return false;
-
-      document.getElementById("login-container").style.display = "none";
-      document.getElementById("app-container").style.display = "none";
-      document.getElementById("vista-solicitud-qr").style.display = "block";
-
-      document.getElementById("qr-num-equipo").value = datos.numero_equipo;
-      document.getElementById("qr-codigo-equipo").value = datos.codigo_generado;
-      document.getElementById("qr-detalle-equipo").value = datos.detalle;
-      document.getElementById("qr-responsable-equipo").value = datos.responsable;
-      document.getElementById("qr-subtitulo-equipo").textContent =
-        `Equipo: ${datos.numero_equipo} • ${datos.codigo_generado}`;
-
-      const razonInput = document.getElementById("qr-razon-mantenimiento");
-      if (razonInput) razonInput.focus();
-      return true;
-    }
-
-    async function enviarSolicitudQR(event) {
-      event.preventDefault();
-      const codigo = document.getElementById("qr-codigo-equipo").value.trim();
-      const responsable = document.getElementById("qr-responsable-equipo").value.trim();
-      const razon = document.getElementById("qr-razon-mantenimiento").value.trim();
-      const btn = document.getElementById("btn-enviar-qr");
-      const msg = document.getElementById("qr-mensaje-estado");
-
-      if (!razon) return;
-
-      if (!supabaseClient) {
-        msg.style.display = "block";
-        msg.style.background = "#fee2e2";
-        msg.style.color = "#991b1b";
-        msg.textContent = "Error: Supabase no está configurado.";
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = "Enviando...";
-
-      const registro = {
-        id: Date.now(),
-        fecha: new Date().toLocaleString("es-EC", { hour12: false }),
-        codigo,
-        responsable,
-        razon,
-        estado: "PENDIENTE"
-      };
-
-      const { error } = await supabaseClient
-        .from("solicitudes_mantenimiento")
-        .insert([registro]);
-
-      btn.disabled = false;
-      btn.textContent = "Enviar Solicitud de Mantenimiento";
-      msg.style.display = "block";
-
-      if (error) {
-        msg.style.background = "#fee2e2";
-        msg.style.color = "#991b1b";
-        msg.textContent = "Error al enviar: " + error.message;
-        return;
-      }
-
-      document.getElementById("qr-razon-mantenimiento").value = "";
-      msg.style.background = "#dcfce7";
-      msg.style.color = "#166534";
-      msg.textContent = "Solicitud enviada correctamente. El área de soporte la atenderá pronto.";
-    }
-
-    // Sesión y navegación
-    function iniciarSesion(event) {
-      event.preventDefault();
-      const u = document.getElementById("login-usuario").value.trim();
-      const p = document.getElementById("login-clave").value.trim();
-      if (u === "admin" && p === "transtundayme2026") {
-        sessionStorage.setItem("tic_auth", "1");
-        mostrarApp();
-      } else {
-        alert("Credenciales incorrectas.");
-      }
-    }
-
-    function cerrarSesion() {
-      sessionStorage.removeItem("tic_auth");
-      document.getElementById("app-container").style.display = "none";
-      document.getElementById("login-container").style.display = "flex";
-    }
-
-    function mostrarApp() {
-      document.getElementById("login-container").style.display = "none";
-      document.getElementById("vista-solicitud-qr").style.display = "none";
-      document.getElementById("app-container").style.display = "block";
-      renderizarTodo();
-      cargarSolicitudesSupabase();
-    }
-
-    function cambiarModulo(mod) {
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.mod === mod));
-      document.querySelectorAll(".module-panel").forEach(p => p.classList.toggle("active", p.id === `mod-${mod}`));
-      if (mod === "mantenimiento") cargarSolicitudesSupabase();
-    }
-
-    // Equipos y QR
-    function construirURLSolicitudQR(eq) {
-      const resp = [eq.responsable, eq.responsable_2].filter(Boolean).join(" / ");
-      const params = new URLSearchParams({
-        solicitud: "1",
-        eq: eq.numero_equipo || "",
-        cod: eq.codigo_generado || "",
-        det: eq.detalle || "",
-        resp
-      });
-      return `${URL_BASE_GITHUB_PAGES}?${params.toString()}`;
-    }
-
-    function guardarEquipo(event) {
-      event.preventDefault();
-      const item = {
-        id: Date.now(),
-        numero_equipo: document.getElementById("eq-numero").value.trim(),
-        codigo_generado: document.getElementById("eq-codigo").value.trim(),
-        detalle: document.getElementById("eq-detalle").value.trim(),
-        responsable: document.getElementById("eq-resp1").value.trim(),
-        responsable_2: document.getElementById("eq-resp2").value.trim(),
-        estado: document.getElementById("eq-estado").value
-      };
-      DB.equipos.push(item);
-      guardarDB();
-      event.target.reset();
-      renderEquipos();
-    }
-
-    function copiarEnlaceQR(id) {
-      const eq = DB.equipos.find(x => x.id === id);
-      if (!eq) return;
-      const url = construirURLSolicitudQR(eq);
-      navigator.clipboard?.writeText(url);
-      alert("Enlace QR copiado:\n" + url);
-    }
-
-    function eliminarRegistro(coleccion, id) {
-      DB[coleccion] = DB[coleccion].filter(x => x.id !== id);
-      guardarDB();
-      renderizarTodo();
-    }
-
-    function renderEquipos() {
-      const tbody = document.getElementById("tbody-equipos");
-      if (!DB.equipos.length) {
-        tbody.innerHTML = `<tr><td colspan="6">Sin equipos registrados.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = DB.equipos.map(eq => {
-        const resp = [eq.responsable, eq.responsable_2].filter(Boolean).join(" / ");
-        const badgeClass = eq.estado === "BAJA" ? "badge-baja" : "badge-ok";
-        return `
-          <tr>
-            <td><strong>${esc(eq.numero_equipo)}</strong></td>
-            <td>${esc(eq.codigo_generado)}</td>
-            <td>${esc(eq.detalle)}</td>
-            <td>${esc(resp)}</td>
-            <td><span class="badge ${badgeClass}">${esc(eq.estado)}</span></td>
-            <td>
-              <button type="button" class="btn btn-secondary" onclick="copiarEnlaceQR(${eq.id})">Copiar URL QR</button>
-              <button type="button" class="btn btn-danger" onclick="eliminarRegistro('equipos', ${eq.id})">Borrar</button>
-            </td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    // Módulos simples
-    const CONFIG_SIMPLE = {
-      software: { prefix: "sw", cols: ["nombre","version","equipo","responsable","vencimiento"], tbody: "tbody-software" },
-      suministros: { prefix: "sum", cols: ["insumo","cantidad","ubicacion","observacion"], tbody: "tbody-suministros" },
-      correos: { prefix: "cor", cols: ["correo","usuario","area","estado"], tbody: "tbody-correos" },
-      muta: { prefix: "mut", cols: ["fecha","equipo","inspector","hallazgo","estado"], tbody: "tbody-muta" },
-      accesos: { prefix: "acc", cols: ["usuario","sistema","rol","estado"], tbody: "tbody-accesos" },
-      cctv: { prefix: "cam", cols: ["camara","ubicacion","nvr","estado"], tbody: "tbody-cctv" }
-    };
-
-    function agregarSimple(event, clave, campos) {
-      event.preventDefault();
-      const cfg = CONFIG_SIMPLE[clave];
-      const obj = { id: Date.now() };
-      campos.forEach(c => {
-        const el = document.getElementById(`${cfg.prefix}-${c}`);
-        obj[c] = el ? el.value.trim() : "";
-      });
-      DB[clave].push(obj);
-      guardarDB();
-      event.target.reset();
-      renderSimples();
-    }
-
-    function renderSimples() {
-      Object.entries(CONFIG_SIMPLE).forEach(([clave, cfg]) => {
-        const tbody = document.getElementById(cfg.tbody);
-        const lista = DB[clave] || [];
-        if (!lista.length) {
-          tbody.innerHTML = `<tr><td colspan="${cfg.cols.length + 1}">Sin registros.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = lista.map(row => `
-          <tr>
-            ${cfg.cols.map(c => `<td>${esc(row[c] || "")}</td>`).join("")}
-            <td><button type="button" class="btn btn-danger" onclick="eliminarRegistro('${clave}', ${row.id})">Borrar</button></td>
-          </tr>
-        `).join("");
-      });
-    }
-
-    // Mantenimiento y solicitudes de Supabase
-    async function cargarSolicitudesSupabase() {
-      const tbody = document.getElementById("tbody-solicitudes-qr");
-      if (!supabaseClient) return;
-
-      const { data, error } = await supabaseClient
-        .from("solicitudes_mantenimiento")
-        .select("*")
-        .order("id", { ascending: false });
-
-      if (error) {
-        tbody.innerHTML = `<tr><td colspan="6">Error al consultar Supabase: ${esc(error.message)}</td></tr>`;
-        return;
-      }
-
-      const pendientes = (data || []).filter(s => s.estado !== "COMPLETADO");
-      if (!pendientes.length) {
-        tbody.innerHTML = `<tr><td colspan="6">No hay solicitudes pendientes.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = pendientes.map(s => `
-        <tr>
-          <td>${esc(s.fecha || "")}</td>
-          <td><strong>${esc(s.codigo || "")}</strong></td>
-          <td>${esc(s.responsable || "")}</td>
-          <td>${esc(s.razon || "")}</td>
-          <td><span class="badge badge-pendiente">${esc(s.estado || "PENDIENTE")}</span></td>
-          <td>
-            <button type="button" class="btn btn-success" onclick='aceptarSolicitudQR(${JSON.stringify(s)})'>
-              Aceptar y Completar
-            </button>
-          </td>
-        </tr>
-      `).join("");
-    }
-
-    function aceptarSolicitudQR(sol) {
-      solicitudActivaId = sol.id;
-      document.getElementById("mant-fecha").value = new Date().toISOString().slice(0, 10);
-      document.getElementById("mant-codigo").value = sol.codigo || "";
-      document.getElementById("mant-responsable").value = sol.responsable || "";
-      document.getElementById("mant-razon").value = sol.razon || "";
-      document.getElementById("mant-trabajo").focus();
-    }
-
-    async function guardarMantenimiento(event) {
-      event.preventDefault();
-      const registro = {
-        id: Date.now(),
-        fecha: document.getElementById("mant-fecha").value,
-        codigo: document.getElementById("mant-codigo").value.trim(),
-        responsable: document.getElementById("mant-responsable").value.trim(),
-        razon: document.getElementById("mant-razon").value.trim(),
-        trabajo_realizado: document.getElementById("mant-trabajo").value.trim(),
-        estado: document.getElementById("mant-estado").value
-      };
-
-      DB.mantenimiento.push(registro);
-      guardarDB();
-
-      if (solicitudActivaId && supabaseClient) {
-        await supabaseClient
-          .from("solicitudes_mantenimiento")
-          .update({ estado: "COMPLETADO" })
-          .eq("id", solicitudActivaId);
-        solicitudActivaId = null;
-      }
-
-      event.target.reset();
-      renderMantenimiento();
-      cargarSolicitudesSupabase();
-    }
-
-    function renderMantenimiento() {
-      const tbody = document.getElementById("tbody-mantenimiento");
-      if (!DB.mantenimiento.length) {
-        tbody.innerHTML = `<tr><td colspan="7">Sin mantenimientos registrados.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = DB.mantenimiento.map(m => `
-        <tr>
-          <td>${esc(m.fecha)}</td>
-          <td>${esc(m.codigo)}</td>
-          <td>${esc(m.responsable)}</td>
-          <td>${esc(m.razon)}</td>
-          <td>${esc(m.trabajo_realizado)}</td>
-          <td><span class="badge badge-ok">${esc(m.estado)}</span></td>
-          <td><button type="button" class="btn btn-danger" onclick="eliminarRegistro('mantenimiento', ${m.id})">Borrar</button></td>
-        </tr>
-      `).join("");
-    }
-
-    // QR y PDF de etiquetas en 4 columnas
-    function crearQRDataURL(texto, tamano = 140) {
-      return new Promise(resolve => {
-        const cont = document.createElement("div");
-        cont.style.position = "fixed";
-        cont.style.left = "-9999px";
-        document.body.appendChild(cont);
-
-        new QRCode(cont, {
-          text: texto,
-          width: tamano,
-          height: tamano,
-          correctLevel: QRCode.CorrectLevel.M
-        });
-
-        setTimeout(() => {
-          const canvas = cont.querySelector("canvas");
-          const img = cont.querySelector("img");
-          const url = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
-          document.body.removeChild(cont);
-          resolve(url);
-        }, 40);
-      });
-    }
-
-    async function pdfEtiquetas() {
-      const act = DB.equipos.filter(x => x.estado !== "BAJA" && x.codigo_generado);
-      if (!act.length) return alert("Sin equipos activos.");
-
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ unit: "pt", format: "letter" });
-      const logo = localStorage.getItem("tic_logo");
-
-      const w = 136, h = 64, gapX = 8, gapY = 8, startX = 18, startY = 20;
-      let x = startX, y = startY, c = 0;
-
-      for (const eq of act) {
-        if (y + h > 770) {
-          doc.addPage();
-          y = startY;
-          x = startX;
-          c = 0;
-        }
-
-        doc.setLineWidth(0.8);
-        doc.rect(x, y, w, h);
-
-        const qrDataUrl = await crearQRDataURL(construirURLSolicitudQR(eq), 140);
-        const qrSize = 46;
-        const qrX = x + 6;
-        const qrY = y + (h - qrSize) / 2;
-        if (qrDataUrl) {
-          doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
-        }
-
-        const textCenterX = x + 56 + (w - 58) / 2;
-        if (logo) {
-          doc.addImage(logo, "PNG", textCenterX - 24, y + 4, 48, 14);
-        } else {
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(6);
-          doc.text("TRANSTUNDAYME S.A.", textCenterX, y + 13, { align: "center" });
-        }
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.5);
-        doc.text(eq.numero_equipo || "", textCenterX, y + 29, { align: "center" });
-
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(5.5);
-        const codCorto = doc.splitTextToSize(eq.codigo_generado, w - 58);
-        doc.text(codCorto, textCenterX, y + 40, { align: "center" });
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(5.5);
-        doc.text("SOLICITAR MANT.", textCenterX, y + h - 6, { align: "center" });
-
-        if (++c === 4) {
-          c = 0;
-          x = startX;
-          y += h + gapY;
-        } else {
-          x += w + gapX;
-        }
-      }
-
-      doc.save("Etiquetas_TIC_4Col_QR.pdf");
-    }
-
-    function pdfListaGenerica(titulo, filas, columnas) {
-      if (!filas.length) return alert("No hay datos para exportar.");
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "landscape" });
-      doc.setFontSize(14);
-      doc.text(titulo, 14, 16);
-      doc.autoTable({
-        startY: 22,
-        head: [columnas],
-        body: filas.map(r => columnas.map(c => r[c] || ""))
-      });
-      doc.save(`${titulo.toLowerCase().replace(/\s+/g, "_")}.pdf`);
-    }
-
-    function exportarExcel(datos, nombreArchivo) {
-      if (!datos.length) return alert("No hay datos para exportar.");
-      const ws = XLSX.utils.json_to_sheet(datos);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Datos");
-      XLSX.writeFile(wb, nombreArchivo);
-    }
-
-    function exportarRespaldoJSON() {
-      const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "respaldo_sistema_tic.json";
-      a.click();
-    }
-
-    function cargarLogo(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        localStorage.setItem("tic_logo", reader.result);
-        alert("Logo guardado para PDF.");
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function esc(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function renderizarTodo() {
-      renderEquipos();
-      renderSimples();
-      renderMantenimiento();
-    }
-
-    window.addEventListener("DOMContentLoaded", () => {
-      if (inicializarModoQR()) return;
-      if (sessionStorage.getItem("tic_auth") === "1") {
-        mostrarApp();
-      }
+async function renderSolicitudesPendientes() {
+    const pendientes = await obtenerSolicitudesPendientes();
+    const panel = document.getElementById("panel-solicitudes-pendientes");
+    const cont = document.getElementById("lista-sol-pendientes");
+    document.getElementById("count-sol-pendientes").textContent = pendientes.length;
+    if (!pendientes.length) { panel.classList.add("hidden"); cont.innerHTML = ""; return; }
+    panel.classList.remove("hidden");
+    cont.innerHTML = "";
+    pendientes.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "sol-item";
+        div.innerHTML = `<div><b>Código:</b> ${s.codigo} | <b>Responsable:</b> ${s.responsable} (${s.fecha})<br><b>Razón:</b> ${s.razon}</div>
+            <button class="btn" style="background:#059669;" onclick="aceptarSolicitud(${s.id})">✅ Aceptar y Completar</button>`;
+        cont.appendChild(div);
     });
-  </script>
+}
+
+async function aceptarSolicitud(idSol) {
+    const pendientes = await obtenerSolicitudesPendientes();
+    const s = pendientes.find(x => Number(x.id) === Number(idSol));
+    if (!s) return;
+    document.getElementById("mt-edit-id").value = "";
+    document.getElementById("mt-sol-id").value = s.id;
+    document.getElementById("mt-fecha").value = HOY();
+    document.getElementById("mt-equipo").value = s.codigo;
+    document.getElementById("mt-solicitante").value = s.responsable;
+    document.getElementById("mt-razon").value = s.razon;
+    document.getElementById("btn-save-maint").textContent = "🔧 Completar y Registrar Mantenimiento";
+    alert("Solicitud cargada en el formulario. Complete los demás campos y guarde para cerrar la solicitud.");
+}
+
+async function marcarSolicitudAtendida(idSol) {
+    if (!idSol) return;
+    if (sb) {
+        await sb.from("solicitudes_mantenimiento").update({ estado: "ATENDIDA" }).eq("id", Number(idSol));
+    } else {
+        const s = DB.solicitudes_mant.find(x => Number(x.id) === Number(idSol));
+        if (s) { s.estado = "ATENDIDA"; guardarDB(); }
+    }
+}
+
+// ==================== LOGIN Y USUARIOS ====================
+function iniciarSesion() {
+    const u = document.getElementById("login-user").value.trim(), p = document.getElementById("login-pass").value.trim();
+    const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
+    if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }
+    document.getElementById("login-error").classList.add("hidden");
+    userActivo = f;
+    document.getElementById("vista-login").classList.add("hidden");
+    document.getElementById("vista-app").classList.remove("hidden");
+    document.getElementById("btn-usuarios").textContent = f.rol === "ADMINISTRADOR" ? "⚙️ Usuarios" : "🔒 Mi Cuenta";
+    actualizarHeader(); cargarLogoGuardado(); construirFormularioMUTA();
+}
+function cerrarSesion() { userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
+function abrirModalUsuarios() {
+    document.getElementById("lbl-user-activo").textContent = `Usuario: ${userActivo.usuario} (${userActivo.rol})`;
+    document.getElementById("seccion-crear-usuario").classList.toggle("hidden", userActivo.rol !== "ADMINISTRADOR");
+    document.getElementById("modal-usuarios").classList.remove("hidden");
+}
+function cambiarContrasena() {
+    const a = document.getElementById("pass-actual").value.trim(), n = document.getElementById("pass-nueva").value.trim(), c = document.getElementById("pass-conf").value.trim();
+    if (a !== userActivo.contrasena) return alert("Contraseña actual incorrecta.");
+    if (n.length < 5 || n !== c) return alert("Verifique la nueva contraseña (mínimo 5 caracteres).");
+    userActivo.contrasena = n; guardarDB(); alert("Contraseña actualizada."); cerrarModales();
+}
+function crearUsuario() {
+    const u = document.getElementById("new-user").value.trim().toLowerCase(), p = document.getElementById("new-pass").value.trim();
+    if (!u || p.length < 5) return alert("Complete usuario y clave (mín. 5).");
+    if (DB.usuarios.some(x => x.usuario === u)) return alert("Usuario ya existe.");
+    DB.usuarios.push({ usuario: u, contrasena: p, rol: "ESTÁNDAR" }); guardarDB(); alert("Usuario creado.");
+}
+
+// ==================== HEADER, RESPALDO Y NAVEGACIÓN ====================
+function actualizarHeader() { document.getElementById("meta-display").innerHTML = `CÓDIGO: ${DB.formato.codigo}<br>SGCS: ${DB.formato.sgcs}<br>REVISIÓN: ${DB.formato.revision}<br>FECHA: ${DB.formato.fecha}`; }
+function abrirModalEncabezado() {
+    if (userActivo.rol !== "ADMINISTRADOR") return alert("Solo administrador.");
+    ["codigo","sgcs","revision","fecha"].forEach(k => document.getElementById("enc-"+k).value = DB.formato[k]);
+    document.getElementById("modal-encabezado").classList.remove("hidden");
+}
+function guardarEncabezado() { ["codigo","sgcs","revision","fecha"].forEach(k => DB.formato[k] = document.getElementById("enc-"+k).value.trim().toUpperCase()); guardarDB(); actualizarHeader(); cerrarModales(); }
+function cargarLogo(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem("tic_logo", ev.target.result); cargarLogoGuardado(); }; r.readAsDataURL(f); }
+function cargarLogoGuardado() { const d = localStorage.getItem("tic_logo"); if (d) { document.getElementById("logo-img").src = d; document.getElementById("logo-img").classList.remove("hidden"); document.getElementById("logo-placeholder").classList.add("hidden"); } }
+function leerFoto(e, k) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => fotosTemp[k] = ev.target.result; r.readAsDataURL(f); }
+function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
+function volverMenu() { document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); }
+function abrirModulo(mod) {
+    document.getElementById("vista-menu").classList.add("hidden");
+    document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden"));
+    document.getElementById("modulo-"+mod).classList.remove("hidden");
+    poblarSelectsEquipos();
+    if (mod==="equipos") renderEquipos();
+    if (mod==="software") renderSoftware();
+    if (mod==="mantenimiento") { document.getElementById("mt-fecha").value = HOY(); renderSolicitudesPendientes(); renderMantenimiento(); }
+    if (mod==="suministros") renderSuministros();
+    if (mod==="correos") renderCorreos();
+    if (mod==="inspeccion") { document.getElementById("insp-fecha").value = HOY(); renderInspecciones(); }
+    if (mod==="accesos") renderAccesos();
+    if (mod==="camaras") { renderCamaras(); redibujarMapaCCTV(); }
+}
+function poblarSelectsEquipos() {
+    const activos = DB.equipos.filter(x => x.estado !== "BAJA");
+    document.getElementById("sw-equipo").innerHTML = activos.length ? activos.map(e => `<option value="${e.numero_equipo}">${e.numero_equipo} | ${e.detalle} (${e.codigo_generado})</option>`).join("") : `<option value="">SIN EQUIPOS</option>`;
+    document.getElementById("lista-equipos-mt").innerHTML = activos.map(e => `<option value="${e.codigo_generado}">${e.numero_equipo} - ${e.detalle}</option>`).join("");
+    document.getElementById("insp-equipo").innerHTML = activos.length ? activos.map(e => `<option value="${e.codigo_generado}">${e.codigo_generado}</option>`).join("") : `<option value="">SIN EQUIPOS</option>`;
+    document.getElementById("acc-eq").innerHTML = `<option value="N/A">NO APLICA / SIN EQUIPO</option>` + activos.map(e => `<option value="${e.numero_equipo}">${e.numero_equipo} | ${e.detalle}</option>`).join("");
+    const sums = DB.suministros.filter(s => s.stock > 0);
+    document.getElementById("mt-suministro").innerHTML = `<option value="">-- Ninguno --</option>` + sums.map(s => `<option value="${s.nombre}">${s.nombre} (Stock: ${s.stock})</option>`).join("");
+}
+function exportarRespaldoJSON() {
+    const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Respaldo_TIC_${HOY().replace(/\//g,'-')}.json`; a.click();
+}
+function importarRespaldoJSON(e) {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = ev => { try { DB = JSON.parse(ev.target.result); guardarDB(); alert("Respaldo restaurado con éxito."); location.reload(); } catch { alert("Archivo inválido."); } }; r.readAsText(f);
+}
+
+function dibujarHeaderPDF(doc, titulo, conMeta = true) {
+    const w = doc.internal.pageSize.getWidth(), logo = localStorage.getItem("tic_logo");
+    doc.setLineWidth(1.2); doc.rect(30, 26, w - 60, 56);
+    doc.line(165, 26, 165, 82);
+    if (conMeta) doc.line(w - 175, 26, w - 175, 82);
+    if (logo) doc.addImage(logo, "PNG", 38, 31, 120, 46);
+    else { doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("TRANSTUNDAYME S.A.", 97, 57, {align:"center"}); }
+    doc.setFont("helvetica","bold"); doc.setFontSize(11);
+    doc.text(titulo, conMeta ? (165 + (w - 175)) / 2 : (165 + (w - 30)) / 2, 57, {align:"center"});
+    if (conMeta) {
+        doc.setFont("courier","bold"); doc.setFontSize(7.5);
+        doc.text(`CÓDIGO: ${DB.formato.codigo}`, w - 168, 40);
+        doc.text(`SGCS: ${DB.formato.sgcs}`, w - 168, 51);
+        doc.text(`REVISIÓN: ${DB.formato.revision}`, w - 168, 62);
+        doc.text(`FECHA: ${DB.formato.fecha}`, w - 168, 73);
+    }
+}
+
+// ==================== 1. EQUIPOS ====================
+const calcCod = (det, num, area, ser) => `IT_${det.slice(0,3)}${num}${area.slice(0,3)}-${ser.slice(-4)}`;
+function registrarEquipo(e) {
+    e.preventDefault();
+    const g = k => document.getElementById("eq-"+k).value.trim().toUpperCase();
+    if (DB.equipos.some(x => x.numero_equipo === g("numero_equipo"))) return alert("Número de equipo duplicado.");
+    const eq = { id: Date.now(), fecha_factura:g("fecha_factura"), fecha_entrega:g("fecha_entrega"), detalle:g("detalle"), marca:g("marca"), modelo:g("modelo"), material:g("material"), color:g("color"), estado:g("estado")||"OPERATIVO", area:g("area"), responsable:g("responsable"), area_2:g("area_2"), responsable_2:g("responsable_2"), area_3:g("area_3"), responsable_3:g("responsable_3"), serie:g("serie"), numero_equipo:g("numero_equipo"), tipo_entrega:document.getElementById("eq-tipo_entrega").value, codigo_generado:calcCod(g("detalle"),g("numero_equipo"),g("area"),g("serie")), foto:fotosTemp.eqNueva };
+    DB.equipos.unshift(eq); guardarDB(); document.getElementById("form-equipo").reset(); document.getElementById("eq-estado").value="OPERATIVO"; fotosTemp.eqNueva=""; renderEquipos(); alert("Equipo registrado.");
+}
+function renderEquipos() {
+    const q = document.getElementById("buscar-eq").value.trim().toUpperCase(), f = document.getElementById("filtro-estado-eq").value, tb = document.getElementById("tbody-equipos");
+    tb.innerHTML = "";
+    DB.equipos.filter(x => (f==="BAJA"?x.estado==="BAJA":x.estado!=="BAJA") && (!q || JSON.stringify(x).toUpperCase().includes(q))).forEach((eq, i) => {
+        const tr = document.createElement("tr"); if (eq.id===sel.eq) tr.classList.add("selected");
+        tr.onclick = () => { sel.eq = eq.id; renderEquipos(); };
+        tr.innerHTML = `<td>${i+1}</td><td>${eq.fecha_factura}</td><td>${eq.fecha_entrega}</td><td>${eq.detalle}</td><td>${eq.marca}</td><td>${eq.modelo}</td><td>${eq.color}</td><td>${eq.estado}</td><td>${[eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ")}</td><td>${[eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(" / ")}</td><td>${eq.serie}</td><td>${eq.numero_equipo}</td><td><b>${eq.codigo_generado}</b></td>`;
+        tb.appendChild(tr);
+    });
+}
+function abrirEditarEquipo() {
+    const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo.");
+    document.getElementById("ed-id").value = eq.id;
+    ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo","tipo_entrega"].forEach(k => document.getElementById("ed-"+k).value = eq[k]||"");
+    fotosTemp.eqEd = eq.foto||""; document.getElementById("modal-editar-eq").classList.remove("hidden");
+}
+function guardarEdicionEquipo() {
+    const eq = DB.equipos.find(x => x.id===Number(document.getElementById("ed-id").value)); if (!eq) return;
+    ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo"].forEach(k => eq[k] = document.getElementById("ed-"+k).value.trim().toUpperCase());
+    eq.tipo_entrega = document.getElementById("ed-tipo_entrega").value; eq.codigo_generado = calcCod(eq.detalle,eq.numero_equipo,eq.area,eq.serie); eq.foto = fotosTemp.eqEd;
+    guardarDB(); cerrarModales(); renderEquipos();
+}
+function darBajaEquipo() { const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo."); if (confirm(`¿Dar de baja ${eq.numero_equipo}?`)) { eq.estado="BAJA"; guardarDB(); renderEquipos(); } }
+function pdfActaEquipo() {
+    const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo.");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, "ACTA DE ENTREGA DE EQUIPO", true);
+    doc.setFont("helvetica","normal"); doc.setFontSize(9);
+    doc.text(`Tipo entrega: ${eq.tipo_entrega}`, 30, 102);
+    const resps = [eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(", ");
+    doc.text(doc.splitTextToSize(`Por medio de la presente se hace entrega a ${resps} (Área: ${[eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ")}) del equipo de infraestructura tecnológica abajo descrito, comprometiéndose a acatar las políticas de sistemas y custodiar el bien asignado.`, 550), 30, 120);
+    doc.autoTable({ startY:165, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:8.5,textColor:0,lineColor:0}, body:[[`Cantidad: 1`,`Serie: ${eq.serie}`,`Color: ${eq.color}`],[`Tipo: ${eq.detalle}`,`Marca: ${eq.marca}`,`Modelo: ${eq.modelo}`],[{content:`Código Único: ${eq.codigo_generado}`,colSpan:3}]] });
+    const yF = doc.lastAutoTable.finalY; doc.rect(30, yF, 552, 145);
+    if (eq.foto) doc.addImage(eq.foto, "JPEG", 200, yF+6, 210, 132); else doc.text("SIN FOTO REGISTRADA", 306, yF+75, {align:"center"});
+    doc.setFont("helvetica","bold"); doc.text("___________________________\nJENNIFER MARCA\nENTREGA - IT", 160, yF+215, {align:"center"});
+    doc.text(`___________________________\n${eq.responsable}\nRECIBE - RESPONSABLE`, 440, yF+215, {align:"center"});
+    doc.save(`Acta_${eq.numero_equipo}.pdf`);
+}
+function pdfEtiquetas() {
+    const act = DB.equipos.filter(x => x.estado!=="BAJA" && x.codigo_generado); if (!act.length) return alert("Sin equipos activos.");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" }), logo = localStorage.getItem("tic_logo");
+    let x=18, y=20, c=0;
+    act.forEach(eq => {
+        if (y+58 > 770) { doc.addPage(); y=20; x=18; c=0; }
+        doc.setLineWidth(0.8); doc.rect(x, y, 136, 56);
+        if (logo) doc.addImage(logo, "PNG", x+40, y+3, 56, 17); else { doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.text("TRANSTUNDAYME S.A.", x+68, y+14, {align:"center"}); }
+        doc.setFont("helvetica","bold"); doc.setFontSize(7.5); doc.text("INFRAESTRUCTURA TIC", x+68, y+33, {align:"center"});
+        doc.setFontSize(6.5); doc.text(eq.codigo_generado, x+68, y+47, {align:"center"});
+        if (++c===4) { c=0; x=18; y+=64; } else x+=144;
+    });
+    doc.save("Etiquetas_TIC_4Col.pdf");
+}
+function excelEquipos() {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.equipos.map(({foto, ...r}) => r)), "INVENTARIO TIC");
+    XLSX.writeFile(wb, "Inventario_TIC.xlsx");
+}
+
+// ==================== 2. SOFTWARE ====================
+function toggleVencSW() {
+    const v = document.getElementById("sw-f_venc");
+    if (document.getElementById("sw-periodicidad").value === "PAGO ÚNICO (UNA SOLA VEZ)") { v.value="N/A"; v.disabled=true; } else { if(v.value==="N/A") v.value=""; v.disabled=false; }
+}
+function guardarSoftware(e) {
+    e.preventDefault();
+    const g = k => document.getElementById("sw-"+k).value.trim().toUpperCase();
+    DB.software.unshift({ id:Date.now(), equipo:g("equipo"), nombre:g("nombre"), version:g("version"), tipo:`${g("tipo")} (${g("periodicidad")})`, clave:g("clave"), f_venc:g("f_venc")||"N/A", estado:`ACTIVADA EL ${g("f_act")} - ACTIVO` });
+    guardarDB(); document.getElementById("form-sw").reset(); toggleVencSW(); renderSoftware();
+}
+function renderSoftware() {
+    const q = document.getElementById("buscar-sw").value.trim().toUpperCase(), tb = document.getElementById("tbody-sw"), hoy = new Date();
+    tb.innerHTML = "";
+    DB.software.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(s => {
+        const tr = document.createElement("tr"); if (s.id===sel.sw) tr.classList.add("selected");
+        if (s.f_venc && s.f_venc.includes("/")) { const [d,m,a]=s.f_venc.split("/"); if ((new Date(a,m-1,d)-hoy)/86400000 <= 5) tr.classList.add("alerta-roja"); }
+        tr.onclick = () => { sel.sw = s.id; renderSoftware(); };
+        tr.innerHTML = `<td>${String(s.id).slice(-4)}</td><td>${s.equipo}</td><td>${s.nombre}</td><td>${s.version}</td><td>${s.tipo}</td><td>${s.clave}</td><td>${s.f_venc}</td><td>${s.estado}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function eliminarSoftware() { if (!sel.sw) return alert("Seleccione una licencia."); if (confirm("¿Dar de baja licencia?")) { DB.software = DB.software.filter(x => x.id!==sel.sw); guardarDB(); renderSoftware(); } }
+function pdfSoftwareGeneral() {
+    const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, "REPORTE CONSOLIDADO DE SOFTWARE Y LICENCIAS TIC", false);
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["Equipo","Software","Versión","Tipo Licencia","Serial","Vencimiento"]], body:DB.software.map(s=>[s.equipo,s.nombre,s.version,s.tipo,s.clave,s.f_venc]), styles:{fontSize:8}, headStyles:{fillColor:[30,64,175]} });
+    doc.save("Reporte_Software_TIC.pdf");
+}
+
+// ==================== 3. MANTENIMIENTO ====================
+async function guardarMantenimiento(e) {
+    e.preventDefault();
+    const g = k => document.getElementById("mt-"+k).value.trim().toUpperCase();
+    const editId = document.getElementById("mt-edit-id").value;
+    const solId = document.getElementById("mt-sol-id").value;
+    const sumNom = document.getElementById("mt-suministro").value, cant = Number(document.getElementById("mt-cant").value || 0);
+    let desc = g("desc");
+    if (!editId && sumNom && cant > 0) {
+        const ins = DB.suministros.find(s => s.nombre === sumNom);
+        if (!ins || ins.stock < cant) return alert("Stock insuficiente del suministro seleccionado.");
+        ins.stock -= cant;
+        DB.egresos.unshift({ nombre: sumNom, cantidad: cant, motivo: `MANTENIMIENTO ${g("equipo")} (${g("tipo")})`, fecha: HOY() });
+        desc += ` [SUMINISTRO: ${sumNom} | CANT: ${cant}]`;
+    }
+    const eqObj = DB.equipos.find(x => x.numero_equipo === g("equipo") || x.codigo_generado === g("equipo"));
+    const item = { id: editId ? Number(editId) : Date.now(), fecha:g("fecha"), apartado:g("apartado"), equipo:eqObj?eqObj.numero_equipo:g("equipo"), codigo:eqObj?eqObj.codigo_generado:g("equipo"), tipo:g("tipo"), razon:g("razon"), desc, obs_user:g("obs-user")||"SERVICIO COMPLETADO.", solicitante:g("solicitante") };
+    if (editId) { const idx = DB.mantenimientos.findIndex(x=>x.id===Number(editId)); DB.mantenimientos[idx] = item; }
+    else DB.mantenimientos.unshift(item);
+
+    if (solId) await marcarSolicitudAtendida(solId);
+
+    guardarDB(); document.getElementById("form-maint").reset(); document.getElementById("mt-edit-id").value=""; document.getElementById("mt-sol-id").value=""; document.getElementById("mt-fecha").value=HOY();
+    document.getElementById("btn-save-maint").textContent="🔧 Registrar Servicio"; poblarSelectsEquipos(); renderSolicitudesPendientes(); renderMantenimiento();
+}
+function renderMantenimiento() {
+    const q = document.getElementById("buscar-mt").value.trim().toUpperCase(), tb = document.getElementById("tbody-mt");
+    tb.innerHTML = "";
+    DB.mantenimientos.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(m => {
+        const tr = document.createElement("tr"); if (m.id===sel.mt) tr.classList.add("selected");
+        tr.onclick = () => { sel.mt = m.id; renderMantenimiento(); };
+        tr.innerHTML = `<td>${String(m.id).slice(-4)}</td><td>${m.fecha}</td><td>${m.apartado}</td><td><b>${m.codigo}</b></td><td>${m.tipo}</td><td style="text-align:left;">${m.razon} — ${m.desc}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function editarMantenimiento() {
+    const m = DB.mantenimientos.find(x => x.id===sel.mt); if (!m) return alert("Seleccione un mantenimiento.");
+    document.getElementById("mt-edit-id").value = m.id; document.getElementById("mt-sol-id").value = ""; document.getElementById("mt-fecha").value = m.fecha;
+    document.getElementById("mt-apartado").value = m.apartado; document.getElementById("mt-equipo").value = m.codigo || m.equipo;
+    document.getElementById("mt-tipo").value = m.tipo; document.getElementById("mt-razon").value = m.razon;
+    document.getElementById("mt-desc").value = m.desc; document.getElementById("mt-obs-user").value = m.obs_user;
+    document.getElementById("mt-solicitante").value = m.solicitante;
+    document.getElementById("btn-save-maint").textContent = "💾 Actualizar Reporte";
+}
+function eliminarMantenimiento() {
+    if (!sel.mt) return alert("Seleccione un registro.");
+    const mot = prompt("¿Por qué desea eliminar este registro?"); if (!mot) return;
+    DB.mantenimientos = DB.mantenimientos.filter(x => x.id!==sel.mt); guardarDB(); renderMantenimiento();
+}
+function pdfMaintIndividual() {
+    const m = DB.mantenimientos.find(x => x.id===sel.mt); if (!m) return alert("Seleccione un mantenimiento.");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, "REPORTE TÉCNICO DE MANTENIMIENTO", true);
+    doc.autoTable({ startY:105, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:9,textColor:0,lineColor:0}, head:[["TIPO DE MANTENIMIENTO","DESCRIPCIÓN DEL PROCEDIMIENTO"]], body:[[m.tipo, `Razón: ${m.razon}\n\n${m.desc}`]] });
+    doc.autoTable({ startY:doc.lastAutoTable.finalY+15, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:9,textColor:0,lineColor:0}, head:[["FECHA","OBSERVACIÓN PARA EL USUARIO"]], body:[[m.fecha, `Código Equipo: ${m.codigo}\n${m.obs_user}`]] });
+    const y = doc.lastAutoTable.finalY + 60;
+    doc.setFont("helvetica","bold"); doc.setFontSize(9);
+    doc.text(`___________________________\nFIRMA DEL SOLICITANTE\n${m.solicitante}`, 160, y, {align:"center"});
+    doc.text("___________________________\nTÉCNICO INFRAESTRUCTURA TIC\nJENNIFER MARCA", 440, y, {align:"center"});
+    doc.save(`Reporte_Maint_${m.equipo}.pdf`);
+}
+function pdfMaintMensual() {
+    const mes = document.getElementById("mt-mes").value, anio = document.getElementById("mt-anio").value;
+    const rows = DB.mantenimientos.filter(m => m.fecha.endsWith(`/${mes}/${anio}`));
+    if (!rows.length) return alert(`No hay mantenimientos en ${mes}/${anio}.`);
+    const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, `REPORTE MENSUAL DE MANTENIMIENTO TIC (${mes}/${anio})`, false);
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["Fecha","Código Equipo","Tipo Servicio","Razón","Procedimiento"]], body:rows.map(m=>[m.fecha,m.codigo,m.tipo,m.razon,m.desc]), styles:{fontSize:8}, headStyles:{fillColor:[30,64,175]} });
+    doc.save(`Reporte_Mensual_Maint_${mes}_${anio}.pdf`);
+}
+
+// ==================== 4. SUMINISTROS ====================
+function guardarSuministro() {
+    const nombre = document.getElementById("sum-nombre").value.trim().toUpperCase(), cat = document.getElementById("sum-cat").value, stock = Number(document.getElementById("sum-stock").value||0), ubicacion = document.getElementById("sum-ubicacion").value.trim().toUpperCase();
+    if (!nombre) return alert("Ingrese el nombre del insumo.");
+    DB.suministros.unshift({ id:Date.now(), nombre, cat, stock, ubicacion, fecha:HOY() });
+    guardarDB(); document.getElementById("sum-nombre").value=""; document.getElementById("sum-stock").value="0"; renderSuministros();
+}
+function renderSuministros() {
+    const q = document.getElementById("buscar-sum").value.trim().toUpperCase(), tb = document.getElementById("tbody-sum");
+    tb.innerHTML = "";
+    DB.suministros.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(s => {
+        const tr = document.createElement("tr"); if (s.id===sel.sum) tr.classList.add("selected");
+        if (s.stock <= 1) tr.classList.add("alerta-roja");
+        tr.onclick = () => { sel.sum = s.id; renderSuministros(); };
+        tr.innerHTML = `<td>${String(s.id).slice(-4)}</td><td style="text-align:left;">${s.nombre}</td><td>${s.cat}</td><td><b>${s.stock}</b></td><td>${s.ubicacion}</td><td>${s.fecha}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function sumarStock() {
+    const s = DB.suministros.find(x => x.id===sel.sum), c = Number(document.getElementById("sum-stock").value||0);
+    if (!s || c<=0) return alert("Seleccione un insumo e ingrese cantidad > 0.");
+    s.stock += c; s.fecha = HOY(); guardarDB(); renderSuministros();
+}
+function descontarStock() {
+    const s = DB.suministros.find(x => x.id===sel.sum), c = Number(document.getElementById("sum-desc-cant").value||0), mot = document.getElementById("sum-desc-motivo").value.trim().toUpperCase();
+    if (!s || c<=0 || !mot) return alert("Seleccione insumo, cantidad y motivo.");
+    if (s.stock < c) return alert("Stock insuficiente.");
+    s.stock -= c; s.fecha = HOY(); DB.egresos.unshift({ nombre:s.nombre, cantidad:c, motivo:mot, fecha:HOY() });
+    guardarDB(); document.getElementById("sum-desc-motivo").value=""; renderSuministros();
+}
+function pdfEgresos(tipo) {
+    if (!DB.egresos.length) return alert("No hay consumos registrados.");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, `REPORTE ${tipo} DE CONSUMO TIC`, false);
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["Material","Cant.","Motivo / Destino","Fecha"]], body:DB.egresos.map(e=>[e.nombre,e.cantidad,e.motivo,e.fecha]), styles:{fontSize:8.5}, headStyles:{fillColor:[22,163,74]} });
+    doc.save(`Reporte_${tipo}_Suministros.pdf`);
+}
+function pdfSolicitudCompra() {
+    const crit = DB.suministros.filter(s => s.stock <= 1); if (!crit.length) return alert("No hay insumos con stock crítico (0 o 1).");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, "SOLICITUD DE COMPRA DE SUMINISTROS TIC", false);
+    doc.autoTable({ startY:100, margin:{left:30,right:30}, head:[["Insumo Requerido","Categoría","Stock Actual","Stock Mínimo Ideal"]], body:crit.map(s=>[s.nombre,s.cat,`${s.stock} u.`,"5 Unidades"]), styles:{fontSize:8.5}, headStyles:{fillColor:[30,64,175]} });
+    const y = doc.lastAutoTable.finalY + 60;
+    doc.setFont("helvetica","bold"); doc.setFontSize(9);
+    doc.text("SOLICITA / REQUIERE\nJennifer Marca IT", 160, y, {align:"center"});
+    doc.text("AUTORIZA / APRUEBA\nLic. Maria Chacha - Gerente", 440, y, {align:"center"});
+    doc.save("Solicitud_Compra_Gerencia.pdf");
+}
+
+// ==================== 5. CORREOS ====================
+function guardarCorreo(e) {
+    e.preventDefault();
+    const g = k => document.getElementById("cr-"+k).value.trim().toUpperCase();
+    DB.correos.unshift({ id:Date.now(), f_sol:g("f_sol"), dep:g("dep"), sup:g("sup"), csup:g("csup"), u1:g("u1"), c1:g("c1"), ca1:g("ca1"), u2:g("u2"), c2:g("c2"), ca2:g("ca2"), correo:g("correo").toLowerCase(), clave:document.getElementById("cr-clave").value.trim(), f_act:g("f_act"), obs:g("obs"), estado:"ACTIVO" });
+    guardarDB(); document.getElementById("form-cr").reset(); renderCorreos();
+}
+function renderCorreos() {
+    const q = document.getElementById("buscar-cr").value.trim().toUpperCase(), f = document.getElementById("filtro-cr").value, tb = document.getElementById("tbody-cr");
+    tb.innerHTML = "";
+    DB.correos.filter(x => (f==="TODOS"||x.estado===f) && (!q||JSON.stringify(x).toUpperCase().includes(q))).forEach(c => {
+        const tr = document.createElement("tr"); if (c.id===sel.cr) tr.classList.add("selected"); if (c.estado==="DESVINCULADO") tr.classList.add("fila-gris");
+        tr.onclick = () => { sel.cr = c.id; renderCorreos(); };
+        tr.innerHTML = `<td>${String(c.id).slice(-4)}</td><td>${c.f_sol}</td><td>${[c.u1,c.u2].filter(Boolean).join(" / ")}</td><td>${[c.c1,c.c2].filter(Boolean).join(" / ")}</td><td>${[c.ca1,c.ca2].filter(Boolean).join(" / ")}</td><td>${c.correo}</td><td>${c.clave}</td><td>${c.f_act}</td><td>${c.estado}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function desvincularCorreo() { const c = DB.correos.find(x=>x.id===sel.cr); if(!c) return alert("Seleccione un correo."); c.estado="DESVINCULADO"; guardarDB(); renderCorreos(); }
+function eliminarCorreo() { if(!sel.cr) return alert("Seleccione un correo."); if(confirm("¿Eliminar registro?")) { DB.correos=DB.correos.filter(x=>x.id!==sel.cr); guardarDB(); renderCorreos(); } }
+function pdfActaCorreo() {
+    const c = DB.correos.find(x=>x.id===sel.cr); if(!c) return alert("Seleccione un correo.");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, "ASIGNACIÓN DE CORREO ELECTRÓNICO", true);
+    doc.autoTable({ startY:100, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:8.5,textColor:0,lineColor:0}, body:[["Departamento:",c.dep],["Usuario(s):",[c.u1,c.u2].filter(Boolean).join(" / ")],["Cédula(s):",[c.c1,c.c2].filter(Boolean).join(" / ")],["Correo Asignado:",c.correo],["Contraseña Inicial:",c.clave],["Fecha Activación:",c.f_act],["Estado:",c.estado]] });
+    const y = doc.lastAutoTable.finalY + 70;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
+    doc.text("___________________________\nJENNIFER MARCA - ENTREGA", 160, y, {align:"center"});
+    doc.text(`___________________________\n${c.u1} - RECIBE`, 440, y, {align:"center"});
+    doc.save(`Acta_Correo_${c.u1}.pdf`);
+}
+function excelCorreos() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.correos), "CORREOS"); XLSX.writeFile(wb, "Control_Correos_TIC.xlsx"); }
+
+// ==================== 6. INSPECCIÓN MUTA ====================
+function construirFormularioMUTA() {
+    const cont = document.getElementById("muta-lista-campos"); cont.innerHTML = "";
+    COMPONENTES_MUTA.forEach(([id, dim, nom]) => {
+        cont.innerHTML += `<div class="muta-item"><b style="font-size:10.5px;">${id}. ${nom} (${dim})</b><div class="muta-row"><select id="muta-e-${id}" style="width:65px;"><option>C</option><option>NC</option><option>NA</option></select><input type="text" id="muta-o-${id}" placeholder="Observación..."></div></div>`;
+    });
+}
+function guardarInspeccion() {
+    const fecha = document.getElementById("insp-fecha").value.trim(), equipo = document.getElementById("insp-equipo").value;
+    if (!equipo) return alert("Seleccione un equipo.");
+    const items = COMPONENTES_MUTA.map(([id, dim, nom]) => ({ id, nom, est: document.getElementById(`muta-e-${id}`).value, obs: document.getElementById(`muta-o-${id}`).value.trim().toUpperCase() }));
+    DB.inspecciones.unshift({ id:Date.now(), fecha, equipo, items, conclusiones: document.getElementById("insp-conclusiones").value.trim().toUpperCase() });
+    guardarDB(); document.getElementById("insp-conclusiones").value=""; renderInspecciones(); alert("Inspección MUTA registrada.");
+}
+function renderInspecciones() {
+    const q = document.getElementById("buscar-insp").value.trim().toUpperCase(), tb = document.getElementById("tbody-insp");
+    tb.innerHTML = "";
+    DB.inspecciones.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(i => {
+        const c = i.items.filter(x=>x.est==="C").length, nc = i.items.filter(x=>x.est==="NC").length;
+        const tr = document.createElement("tr"); if (i.id===sel.insp) tr.classList.add("selected");
+        tr.onclick = () => { sel.insp = i.id; renderInspecciones(); };
+        tr.innerHTML = `<td>${String(i.id).slice(-4)}</td><td>${i.fecha}</td><td><b>${i.equipo}</b></td><td>${c} C</td><td>${nc} NC</td><td style="text-align:left;">${i.conclusiones}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function pdfInspeccionIndividual() {
+    const i = DB.inspecciones.find(x=>x.id===sel.insp); if(!i) return alert("Seleccione una inspección.");
+    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, "MATRIZ DE INSPECCIÓN ANUAL (MUTA-TIC)", true);
+    doc.setFontSize(9); doc.text(`Fecha: ${i.fecha}   |   Código Equipo: ${i.equipo}`, 30, 98);
+    doc.autoTable({ startY:108, margin:{left:30,right:30}, head:[["ID","Componente","Estado","Observaciones"]], body:i.items.map(x=>[x.id,x.nom,x.est,x.obs]), styles:{fontSize:7.5} });
+    doc.text(`Conclusiones: ${i.conclusiones || "SIN OBSERVACIONES."}`, 30, doc.lastAutoTable.finalY + 20);
+    doc.save(`MUTA_${i.equipo}.pdf`);
+}
+function pdfInspeccionAnual() {
+    const anio = document.getElementById("insp-anio").value, rows = DB.inspecciones.filter(i => i.fecha.endsWith(anio));
+    if (!rows.length) return alert(`No hay inspecciones en ${anio}.`);
+    const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, `INSPECCIÓN ANUAL DE EQUIPOS IT (PERIODO ${anio})`, true);
+    doc.autoTable({ startY:95, margin:{left:25,right:25}, head:[["Fecha","Equipo",...COMPONENTES_MUTA.map(c=>c[0]),"Conclusiones"]], body:rows.map(r=>[r.fecha,r.equipo,...r.items.map(x=>x.est),r.conclusiones]), styles:{fontSize:7} });
+    doc.save(`MUTA_Anual_${anio}.pdf`);
+}
+
+// ==================== 7. ACCESOS ====================
+function guardarAcceso(e) {
+    e.preventDefault();
+    const g = k => document.getElementById("acc-"+k).value.trim();
+    const eqCod = document.getElementById("acc-eq").value, eqObj = DB.equipos.find(x=>x.numero_equipo===eqCod);
+    const respEq = eqObj ? [eqObj.responsable,eqObj.responsable_2,eqObj.responsable_3].filter(Boolean).join(" / ") : "N/A";
+    DB.accesos.unshift({ id:Date.now(), recurso:g("recurso").toUpperCase(), user:g("user"), pass:g("pass"), resp:g("resp").toUpperCase(), crit:g("crit"), tipo:g("tipo"), eq:eqCod, respEq, obs:g("obs").toUpperCase(), fecha:HOY() });
+    guardarDB(); document.getElementById("form-acc").reset(); renderAccesos();
+}
+function renderAccesos() {
+    const q = document.getElementById("buscar-acc").value.trim().toUpperCase(), tb = document.getElementById("tbody-acc");
+    tb.innerHTML = "";
+    DB.accesos.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(a => {
+        const tr = document.createElement("tr"); if (a.id===sel.acc) tr.classList.add("selected");
+        if (a.crit==="CRÍTICA") tr.classList.add("alerta-roja"); else if (a.crit==="ALTA") tr.classList.add("alerta-naranja");
+        tr.onclick = () => { sel.acc = a.id; renderAccesos(); };
+        tr.innerHTML = `<td>${String(a.id).slice(-4)}</td><td>${a.recurso}</td><td>${a.user}</td><td>${a.pass}</td><td><b>${a.crit}</b></td><td>${a.tipo}</td><td>${a.resp}</td><td>${a.eq}</td><td>${a.respEq}</td><td>${a.fecha}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function revocarAcceso() { if(!sel.acc) return alert("Seleccione un acceso."); if(confirm("¿Revocar acceso?")) { DB.accesos=DB.accesos.filter(x=>x.id!==sel.acc); guardarDB(); renderAccesos(); } }
+function excelAccesos() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.accesos), "ACCESOS"); XLSX.writeFile(wb, "Matriz_Accesos_TIC.xlsx"); }
+
+// ==================== 8. CÁMARAS CCTV ====================
+function guardarCamara() {
+    const num = document.getElementById("cam-num").value.trim().toUpperCase(), mod = document.getElementById("cam-mod").value.trim().toUpperCase();
+    if (!num || !mod) return alert("N° Equipo y Modelo son obligatorios.");
+    const ex = DB.camaras.find(c => c.num === num);
+    const obj = { num, mod, nvr:document.getElementById("cam-nvr").value.trim(), ubi:document.getElementById("cam-ubi").value.trim(), estado:"OPERATIVO" };
+    if (ex) Object.assign(ex, obj); else DB.camaras.unshift(obj);
+    guardarDB(); ["cam-num","cam-mod","cam-nvr","cam-ubi"].forEach(id=>document.getElementById(id).value=""); renderCamaras();
+}
+function renderCamaras() {
+    const tb = document.getElementById("tbody-cam"); tb.innerHTML = "";
+    DB.camaras.forEach(c => {
+        const tr = document.createElement("tr"); if (c.num===sel.cam) tr.classList.add("selected");
+        tr.onclick = () => { sel.cam = c.num; renderCamaras(); };
+        tr.innerHTML = `<td><b>${c.num}</b></td><td>${c.mod}</td><td>${c.estado}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function quitarPinCamara() { if(!sel.cam) return alert("Seleccione una cámara."); delete DB.pines[sel.cam]; guardarDB(); redibujarMapaCCTV(); }
+function eliminarCamara() { if(!sel.cam) return alert("Seleccione una cámara."); if(confirm(`¿Eliminar ${sel.cam}?`)) { DB.camaras=DB.camaras.filter(c=>c.num!==sel.cam); delete DB.pines[sel.cam]; guardarDB(); renderCamaras(); redibujarMapaCCTV(); } }
+function cargarPlanoCCTV(e) { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem("tic_plano_cctv", ev.target.result); redibujarMapaCCTV(); }; r.readAsDataURL(f); }
+function redibujarMapaCCTV() {
+    const cv = document.getElementById("canvas-cctv"), ctx = cv.getContext("2d"), plano = localStorage.getItem("tic_plano_cctv");
+    ctx.clearRect(0,0,cv.width,cv.height);
+    const dibujarPines = () => {
+        Object.entries(DB.pines).forEach(([num, pos]) => {
+            ctx.beginPath(); ctx.arc(pos.x, pos.y, 9, 0, Math.PI*2); ctx.fillStyle = "#1e40af"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+            ctx.fillStyle = "#111827"; ctx.font = "bold 11px Arial"; ctx.fillText(num, pos.x + 12, pos.y + 4);
+        });
+    };
+    if (plano) { const img = new Image(); img.onload = () => { cv.width = img.width; cv.height = img.height; ctx.drawImage(img, 0, 0); dibujarPines(); }; img.src = plano; }
+    else { ctx.fillStyle="#64748b"; ctx.font="bold 14px Arial"; ctx.fillText("Cargue la imagen del croquis en el panel izquierdo para posicionar cámaras.", 140, 240); dibujarPines(); }
+}
+document.getElementById("canvas-cctv").addEventListener("click", e => {
+    if (!sel.cam) return alert("Seleccione primero una cámara de la lista izquierda.");
+    const rect = e.target.getBoundingClientRect();
+    DB.pines[sel.cam] = { x: Math.round(e.clientX - rect.left), y: Math.round(e.clientY - rect.top) };
+    guardarDB(); redibujarMapaCCTV();
+});
+document.getElementById("canvas-cctv").addEventListener("dblclick", e => {
+    const rect = e.target.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+    for (const [num, pos] of Object.entries(DB.pines)) {
+        if (Math.hypot(pos.x - x, pos.y - y) < 15) {
+            const c = DB.camaras.find(k=>k.num===num);
+            if (c) alert(`📹 FICHA TÉCNICA CCTV\n\nCódigo: ${c.num}\nModelo: ${c.mod}\nNVR: ${c.nvr||"SIN ASIGNAR"}\nUbicación: ${c.ubi||"PATIO"}\nEstado: ${c.estado}`);
+            break;
+        }
+    }
+});
+function pdfCamaras() {
+    const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
+    dibujarHeaderPDF(doc, "REPORTE TÉCNICO Y DISTRIBUCIÓN DE CÁMARAS CCTV", true);
+    doc.addImage(document.getElementById("canvas-cctv").toDataURL("image/png"), "PNG", 30, 95, 730, 400);
+    doc.addPage();
+    dibujarHeaderPDF(doc, "CONSOLIDADO GENERAL DE VIDEOVIGILANCIA", true);
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["N° Equipo","Modelo","Nombre NVR","Ubicación","Estado"]], body:DB.camaras.map(c=>[c.num,c.mod,c.nvr||"N/A",c.ubi||"N/A",c.estado]), styles:{fontSize:8.5}, headStyles:{fillColor:[30,64,175]} });
+    doc.save("Reporte_CCTV_Transtundayme.pdf");
+}
+</script>
 </body>
 </html>
