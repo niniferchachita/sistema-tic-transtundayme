@@ -795,8 +795,26 @@ function dibujarHeaderPDF(doc, titulo, conMeta = true, codDoc = null, revDoc = n
     if (conMeta) doc.line(w - 175, 26, w - 175, 82);
     if (logo) doc.addImage(logo, "PNG", 38, 31, 120, 46);
     else { doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("TRANSTUNDAYME S.A.", 97, 57, {align:"center"}); }
-    doc.setFont("helvetica","bold"); doc.setFontSize(10.5);
-    doc.text(titulo, conMeta ? (165 + (w - 175)) / 2 : (165 + (w - 30)) / 2, 57, {align:"center"});
+
+    const xInicioTitulo = 165;
+    const xFinTitulo = conMeta ? (w - 175) : (w - 30);
+    const centroTituloX = (xInicioTitulo + xFinTitulo) / 2;
+    const maxAnchoTitulo = Math.max(80, (xFinTitulo - xInicioTitulo) - 16);
+
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    const lineasTitulo = doc.splitTextToSize(String(titulo || ""), maxAnchoTitulo);
+    if (lineasTitulo.length === 1) {
+        doc.text(lineasTitulo[0], centroTituloX, 57, { align: "center" });
+    } else {
+        const altoLinea = 12;
+        const yInicial = 54 - ((lineasTitulo.length - 1) * altoLinea) / 2;
+        lineasTitulo.forEach((linea, idx) => {
+            doc.text(linea, centroTituloX, yInicial + (idx * altoLinea), { align: "center" });
+        });
+    }
+
     if (conMeta) {
         doc.setFont("courier","bold"); doc.setFontSize(7.5);
         doc.text(`CÓDIGO: ${codDoc || DB.formato.codigo}`, w - 168, 40);
