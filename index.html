@@ -850,15 +850,17 @@ function pdfActaEquipo() {
         ? `${resps.slice(0, -1).join(", ")} y a ${resps[resps.length - 1]}`
         : (resps[0] || "");
     const areas = [eq.area, eq.area_2, eq.area_3].filter(Boolean).join(" / ");
+    const ancho = doc.internal.pageSize.getWidth() - 60;
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
+    doc.setTextColor(0, 0, 0);
     doc.text(`Tipo entrega: ${eq.tipo_entrega || ""}`, 30, 98);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     const intro = `Por medio de la presente se hace entrega a ${textoDestinatarios} Áreas: ${areas} del equipo de infraestructura tecnológica abajo descrito, debiendo respetar y cumplir las siguientes responsabilidades:`;
-    const introLineas = doc.splitTextToSize(intro, 552);
+    const introLineas = doc.splitTextToSize(intro, ancho);
     doc.text(introLineas, 30, 112);
 
     const respItems = [
@@ -869,7 +871,7 @@ function pdfActaEquipo() {
     ];
     let yResp = 112 + (introLineas.length * 10.5) + 4;
     respItems.forEach(item => {
-        const lines = doc.splitTextToSize(item, 540);
+        const lines = doc.splitTextToSize(item, ancho - 8);
         doc.text(lines, 36, yResp);
         yResp += lines.length * 10;
     });
@@ -878,17 +880,30 @@ function pdfActaEquipo() {
         startY: yResp + 4,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 3.5 },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 3.5 },
         body: [
-            [`Cantidad: 1`, `Serie: ${eq.serie || ""}`, `Color: ${eq.color || ""}`],
-            [`Tipo: ${eq.detalle || ""}`, `Marca: ${eq.marca || ""}`, `Código Único de Identificación: ${eq.codigo_generado || ""}`],
-            [{ content: `Modelo: ${eq.modelo || ""}`, colSpan: 3 }],
-            [{ content: "Observaciones: El encargado de sistemas se encarga de la capacitación y la instalación inicial.", colSpan: 3 }]
+            [
+                { content: "Cantidad: 1", styles: { cellWidth: ancho * 0.34 } },
+                { content: `Serie: ${eq.serie || ""}`, styles: { cellWidth: ancho * 0.33 } },
+                { content: `Color: ${eq.color || ""}`, styles: { cellWidth: ancho * 0.33 } }
+            ],
+            [
+                `Tipo: ${eq.detalle || ""}`,
+                `Marca: ${eq.marca || ""}`,
+                `Modelo: ${eq.modelo || ""}`
+            ],
+            [
+                { content: `Código Único de Identificación: ${eq.codigo_generado || ""}`, colSpan: 3 }
+            ],
+            [
+                { content: "Observaciones: El encargado de sistemas se encarga de la capacitación y la instalación inicial.", colSpan: 3 }
+            ]
         ]
     });
 
     const yF = doc.lastAutoTable.finalY;
-    doc.rect(30, yF, 552, 125);
+    doc.setLineWidth(0.8);
+    doc.rect(30, yF, ancho, 125);
     if (eq.foto) {
         doc.addImage(eq.foto, "JPEG", 205, yF + 5, 202, 115);
     } else {
@@ -902,20 +917,26 @@ function pdfActaEquipo() {
         startY: yF + 125,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 3, halign: "center" },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 3, halign: "center" },
         body: [
-            ["DÍA", "MES", "AÑO"],
+            [
+                { content: "DÍA", styles: { fontStyle: "bold", cellWidth: ancho / 3 } },
+                { content: "MES", styles: { fontStyle: "bold", cellWidth: ancho / 3 } },
+                { content: "AÑO", styles: { fontStyle: "bold", cellWidth: ancho / 3 } }
+            ],
             [dia || "", mes || "", anio || ""],
-            [{ content: `Fecha: ${eq.fecha_entrega || HOY()}`, colSpan: 3, styles: { halign: "left" } }]
+            [
+                { content: `Fecha: ${eq.fecha_entrega || HOY()}`, colSpan: 3, styles: { halign: "left" } }
+            ]
         ]
     });
 
-    const yFirmas = doc.lastAutoTable.finalY + 26;
+    const yFirmas = doc.lastAutoTable.finalY + 34;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
-    doc.text(`${eq.responsable || ""}\nRECIBE\nResponsable 1`, 115, yFirmas, { align: "center" });
-    doc.text(`${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 306, yFirmas, { align: "center" });
-    doc.text("JENNIFER MARCA\nENTREGA\nEncargado de IT", 495, yFirmas, { align: "center" });
+    doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 115, yFirmas, { align: "center" });
+    doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 306, yFirmas, { align: "center" });
+    doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 495, yFirmas, { align: "center" });
 
     const yPie = doc.internal.pageSize.getHeight() - 28;
     doc.setFont("helvetica", "bold");
