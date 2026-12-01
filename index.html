@@ -1181,8 +1181,37 @@ function pdfMaintIndividual() {
     const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
     dibujarHeaderPDF(doc, "REGISTRO DE SOLICITUD DE SOPORTE TÉCNICO", true, "REG-B-TIC-003", "2");
 
-    const eqObj = DB.equipos.find(x => x.codigo_generado === m.codigo || x.numero_equipo === m.equipo);
-    const depto = eqObj ? [eqObj.area, eqObj.area_2, eqObj.area_3].filter(Boolean).join(" / ") : "";
+    const nomSolicitante = (m.solicitante || "").trim().toUpperCase();
+    const eqObj = DB.equipos.find(x =>
+        (x.codigo_generado && x.codigo_generado.toUpperCase() === (m.codigo || "").toUpperCase()) ||
+        (x.numero_equipo && x.numero_equipo.toUpperCase() === (m.equipo || "").toUpperCase())
+    );
+
+    let depto = "";
+    if (eqObj) {
+        depto = [eqObj.area, eqObj.area_2, eqObj.area_3].filter(Boolean).join(" / ");
+    }
+
+    if (!depto && nomSolicitante) {
+        const areasPorUsuario = [];
+        DB.equipos.forEach(eq => {
+            if ((eq.responsable || "").trim().toUpperCase() === nomSolicitante && eq.area) areasPorUsuario.push(eq.area);
+            if ((eq.responsable_2 || "").trim().toUpperCase() === nomSolicitante && eq.area_2) areasPorUsuario.push(eq.area_2);
+            if ((eq.responsable_3 || "").trim().toUpperCase() === nomSolicitante && eq.area_3) areasPorUsuario.push(eq.area_3);
+        });
+        if (areasPorUsuario.length) {
+            depto = [...new Set(areasPorUsuario)].join(" / ");
+        }
+    }
+
+    if (!depto && nomSolicitante) {
+        const crObj = DB.correos.find(c =>
+            (c.u1 || "").trim().toUpperCase() === nomSolicitante ||
+            (c.u2 || "").trim().toUpperCase() === nomSolicitante
+        );
+        if (crObj && crObj.dep) depto = crObj.dep;
+    }
+
     const nombreEq = eqObj ? eqObj.detalle : "EQUIPO INFORMÁTICO";
     const codEq = eqObj ? eqObj.codigo_generado : (m.codigo || m.equipo || "");
     const esPrev = (m.tipo || "").toUpperCase().includes("PREVENTIVO");
@@ -1190,12 +1219,14 @@ function pdfMaintIndividual() {
     const ancho = doc.internal.pageSize.getWidth() - 60;
     const colorGrisBarra = [217, 217, 217];
 
+    // Fila FECHA y TECNICO
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     doc.setTextColor(0, 0, 0);
     doc.text(`FECHA: ${m.fecha || "____________________"}`, 30, 98);
     doc.text("TECNICO: TNLGA. JENNIFER MARCA", 315, 98);
 
+    // 1. DATOS USUARIO SOLICITANTE
     doc.autoTable({
         startY: 106,
         margin: { left: 30, right: 30 },
@@ -1208,6 +1239,7 @@ function pdfMaintIndividual() {
         ]
     });
 
+    // 2. DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD
     doc.autoTable({
         startY: doc.lastAutoTable.finalY + 10,
         margin: { left: 30, right: 30 },
@@ -1230,6 +1262,7 @@ function pdfMaintIndividual() {
         ]
     });
 
+    // 3. TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO
     doc.autoTable({
         startY: doc.lastAutoTable.finalY + 10,
         margin: { left: 30, right: 30 },
@@ -1254,6 +1287,7 @@ function pdfMaintIndividual() {
         ]
     });
 
+    // 4. CIERRE DE SOLICITUD DE SOPORTE
     const obsCierre = `EQUIPO: ${nombreEq} (${codEq}) — ${m.obs_user || "SIN NOVEDADES ADICIONALES."}`;
     doc.autoTable({
         startY: doc.lastAutoTable.finalY + 10,
