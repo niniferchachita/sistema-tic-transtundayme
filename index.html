@@ -161,9 +161,9 @@
                     <label>Tipo de Entrega *</label>
                     <select id="eq-tipo_entrega">
                         <option>ASIGNACIÓN COMPARTIDA</option>
-                        <option>ASIGNACIÓN</option>
                         <option>PRÉSTAMO</option>
                         <option>RENOVACIÓN</option>
+                        <option>ASIGNACIÓN</option>
                     </select>
                     <label>Foto Real del Equipo</label><input type="file" id="eq-foto" accept="image/*" onchange="leerFoto(event, 'eqNueva')">
                     <button type="submit" class="btn btn-full" style="background:#1e40af;">💾 Guardar Nuevo Ítem</button>
@@ -506,9 +506,9 @@
     <label>Tipo Entrega</label>
     <select id="ed-tipo_entrega">
         <option>ASIGNACIÓN COMPARTIDA</option>
-        <option>ASIGNACIÓN</option>
         <option>PRÉSTAMO</option>
         <option>RENOVACIÓN</option>
+        <option>ASIGNACIÓN</option>
     </select>
     <label>Cambiar Foto</label><input type="file" accept="image/*" onchange="leerFoto(event, 'eqEd')">
     <button class="btn btn-full" style="background:#0284c7;" onclick="guardarEdicionEquipo()">💾 Guardar Cambios</button>
@@ -529,7 +529,7 @@ const COMPONENTES_MUTA = [
     ["04","HARDWARE","Almacenamiento"],["05","HARDWARE","Memoria RAM"],["06","HARDWARE","Cableado y Energía"],["07","HARDWARE","Periféricos"],
     ["08","SOFTWARE","Sistema Operativo"],["09","SOFTWARE","Licenciamiento S.O."],["10","SOFTWARE","Suite Ofimática"],
     ["11","SOFTWARE","Software de Terceros"],["12","SOFTWARE","Optimización de Disco"],["13","SOFTWARE","Arranque / Startup"],
-    ["14","SEGURIDAD","Antivirus / Endpoint"],["15","SEGURIDAD","Firewall Local"],["16","SEGURIDAD","Copias de Seguridad"],["17","SEGURIDAD","Gestión de Privilegios"]
+    ["14","SEGURIDAD","Antivirus / Endpoint"],["15","SEGURIDAD","Firewall Local"],["16","SEGURIDAD","Copias de Seguros"],["17","SEGURIDAD","Gestión de Privilegios"]
 ];
 
 let DB = JSON.parse(localStorage.getItem("tic_sistema_completo") || "null") || {
@@ -846,30 +846,35 @@ function pdfActaEquipo() {
     dibujarHeaderPDF(doc, "ACTA DE ENTREGA DE EQUIPO", true, DB.formato.codigo || "REG-B-TIC-006", DB.formato.revision || "1");
 
     const resps = [eq.responsable, eq.responsable_2, eq.responsable_3].filter(Boolean);
-    const textoDestinatarios = resps.length > 1
-        ? `${resps.slice(0, -1).join(", ")} y a ${resps[resps.length - 1]}`
-        : (resps[0] || "");
-    const areas = [eq.area, eq.area_2, eq.area_3].filter(Boolean).join(" / ");
-    const ancho = doc.internal.pageSize.getWidth() - 60;
+    const areas = [eq.area, eq.area_2, eq.area_3].filter(Boolean);
+    let receptoresTexto = "";
+    if (resps.length >= 3) {
+        receptoresTexto = `${resps[0]}, ${resps[1]} y a ${resps[2]} Áreas: ${areas.join(" / ")}`;
+    } else if (resps.length === 2) {
+        receptoresTexto = `${resps[0]} y a ${resps[1]} Áreas: ${areas.join(" / ")}`;
+    } else {
+        receptoresTexto = `${resps[0] || ""} Área: ${areas[0] || ""}`;
+    }
 
+    const ancho = doc.internal.pageSize.getWidth() - 60;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     doc.setTextColor(0, 0, 0);
-    doc.text(`Tipo entrega: ${eq.tipo_entrega || ""}`, 30, 98);
+    doc.text(`Tipo entrega: ${eq.tipo_entrega || "ASIGNACIÓN COMPARTIDA"}`, 30, 98);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    const intro = `Por medio de la presente se hace entrega a ${textoDestinatarios} Áreas: ${areas} del equipo de infraestructura tecnológica abajo descrito, debiendo respetar y cumplir las siguientes responsabilidades:`;
-    const introLineas = doc.splitTextToSize(intro, ancho);
-    doc.text(introLineas, 30, 112);
+    const intro = `Por medio de la presente se hace entrega a ${receptoresTexto} del equipo de infraestructura tecnológica abajo descrito, debiendo respetar y cumplir las siguientes responsabilidades:`;
+    const introLines = doc.splitTextToSize(intro, ancho);
+    doc.text(introLines, 30, 112);
 
     const respItems = [
-        "• Acatar y respetar las políticas, estándares y procedimientos de sistemas.",
-        "• Utilizar los equipos de acuerdo a sus requerimientos y sólo para fines de trabajo.",
-        "• Garantizar el buen manejo y custodio de los equipos designados.",
-        "• Notificar inmediatamente a Gerencia cuando exista algún incidente (robo, extravío, daño físico, virus, etc.) que afecte de manera directa a un equipo de la empresa."
+        "- Acatar y respetar las políticas, estándares y procedimientos de sistemas.",
+        "- Utilizar los equipos de acuerdo a sus requerimientos y sólo para fines de trabajo.",
+        "- Garantizar el buen manejo y custodio de los equipos designados.",
+        "- Notificar inmediatamente a Gerencia cuando exista algún incidente (robo, extravío, daño físico, virus, etc.) que afecte de manera directa a un equipo de la empresa."
     ];
-    let yResp = 112 + (introLineas.length * 10.5) + 4;
+    let yResp = 112 + (introLines.length * 10.5) + 4;
     respItems.forEach(item => {
         const lines = doc.splitTextToSize(item, ancho - 8);
         doc.text(lines, 36, yResp);
@@ -882,61 +887,61 @@ function pdfActaEquipo() {
         theme: "grid",
         styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 3.5 },
         body: [
-            [
-                { content: "Cantidad: 1", styles: { cellWidth: ancho * 0.34 } },
-                { content: `Serie: ${eq.serie || ""}`, styles: { cellWidth: ancho * 0.33 } },
-                { content: `Color: ${eq.color || ""}`, styles: { cellWidth: ancho * 0.33 } }
-            ],
-            [
-                `Tipo: ${eq.detalle || ""}`,
-                `Marca: ${eq.marca || ""}`,
-                `Modelo: ${eq.modelo || ""}`
-            ],
-            [
-                { content: `Código Único de Identificación: ${eq.codigo_generado || ""}`, colSpan: 3 }
-            ],
-            [
-                { content: "Observaciones: El encargado de sistemas se encarga de la capacitación y la instalación inicial.", colSpan: 3 }
-            ]
+            [`Cantidad: 1`, `Serie: ${eq.serie || ""}`, `Color: ${eq.color || ""}`],
+            [`Tipo: ${eq.detalle || ""}`, `Marca: ${eq.marca || ""}`, `Modelo: ${eq.modelo || ""}`],
+            [{ content: `Código Único de Identificación: ${eq.codigo_generado || ""}`, colSpan: 3 }]
         ]
     });
 
     const yF = doc.lastAutoTable.finalY;
     doc.setLineWidth(0.8);
-    doc.rect(30, yF, ancho, 125);
+    doc.rect(30, yF, ancho, 130);
     if (eq.foto) {
-        doc.addImage(eq.foto, "JPEG", 205, yF + 5, 202, 115);
+        doc.addImage(eq.foto, "JPEG", 205, yF + 5, 202, 120);
     } else {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8.5);
-        doc.text("SIN FOTO REGISTRADA", 306, yF + 65, { align: "center" });
+        doc.text("SIN FOTO REGISTRADA", 306, yF + 68, { align: "center" });
     }
 
-    const [dia, mes, anio] = (eq.fecha_entrega || HOY()).split("/");
     doc.autoTable({
-        startY: yF + 125,
+        startY: yF + 130,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 3, halign: "center" },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4 },
         body: [
-            [
-                { content: "DÍA", styles: { fontStyle: "bold", cellWidth: ancho / 3 } },
-                { content: "MES", styles: { fontStyle: "bold", cellWidth: ancho / 3 } },
-                { content: "AÑO", styles: { fontStyle: "bold", cellWidth: ancho / 3 } }
-            ],
-            [dia || "", mes || "", anio || ""],
-            [
-                { content: `Fecha: ${eq.fecha_entrega || HOY()}`, colSpan: 3, styles: { halign: "left" } }
-            ]
+            [{ content: "Observaciones: El encargado de sistemas se encarga de la capacitación y la instalación inicial.", colSpan: 3 }]
         ]
     });
 
-    const yFirmas = doc.lastAutoTable.finalY + 34;
+    const [dia, mes, anio] = (eq.fecha_entrega || HOY()).split("/");
+    doc.autoTable({
+        startY: doc.lastAutoTable.finalY + 8,
+        margin: { left: ancho - 130, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 7.5, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 2.5, halign: "center" },
+        body: [
+            [{ content: "DÍA", styles: { fontStyle: "bold" } }, { content: "MES", styles: { fontStyle: "bold" } }, { content: "AÑO", styles: { fontStyle: "bold" } }, { content: "Fecha", rowSpan: 2, styles: { valign: "middle", fontStyle: "bold" } }],
+            [dia || "", mes || "", anio || ""]
+        ]
+    });
+
+    const yFirmas = doc.lastAutoTable.finalY + 26;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
-    doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 115, yFirmas, { align: "center" });
-    doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 306, yFirmas, { align: "center" });
-    doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 495, yFirmas, { align: "center" });
+    if (resps.length >= 3) {
+        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 115, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 306, yFirmas, { align: "center" });
+        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 495, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable_3 || ""}\nRECIBE\nResponsable 3`, 115, yFirmas + 62, { align: "center" });
+    } else if (resps.length === 2) {
+        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 115, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 306, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 495, yFirmas, { align: "center" });
+    } else {
+        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 160, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable`, 440, yFirmas, { align: "center" });
+    }
 
     const yPie = doc.internal.pageSize.getHeight() - 28;
     doc.setFont("helvetica", "bold");
@@ -1002,11 +1007,11 @@ function pdfSoftwareGeneral() {
         margin: { left: 30, right: 30 },
         head: [["ID", "Equipo Vinculado", "Software / Suite", "Versión", "Tipo Licencia", "Clave de Producto (Serial)", "F. Vencimiento"]],
         body: DB.software.map((s, idx) => [idx + 1, s.equipo, s.nombre, s.version, s.tipo, s.clave, s.f_venc]),
-        styles: { fontSize: 8, textColor: 0, lineColor: 0 },
-        headStyles: { fillColor: [209, 250, 230], textColor: [6, 95, 70], fontStyle: "bold" }
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.6 },
+        headStyles: { fillColor: [30, 64, 175], textColor: [255, 255, 255], fontStyle: "bold" }
     });
 
-    const yPie = doc.lastAutoTable.finalY + 34;
+    const yPie = doc.lastAutoTable.finalY + 36;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     doc.text("GENERADO POR:\nTnlga. Jennifer Marca\nDEPARTAMENTO DE INFRAESTRUCTURA TIC", 180, yPie, { align: "center" });
@@ -1031,7 +1036,7 @@ async function guardarMantenimiento(e) {
         desc += ` [SUMINISTRO: ${sumNom} | CANT: ${cant}]`;
     }
     const eqObj = DB.equipos.find(x => x.numero_equipo === g("equipo") || x.codigo_generado === g("equipo"));
-    const item = { id: editId ? Number(editId) : Date.now(), fecha:g("fecha"), apartado:g("apartado"), equipo:eqObj?eqObj.numero_equipo:g("equipo"), codigo:eqObj?eqObj.codigo_generado:g("equipo"), tipo:g("tipo"), razon:g("razon"), desc, obs_user:g("obs-user")||"SERVICIO COMPLETADO.", solicitante:g("solicitante") };
+    const item = { id: editId ? Number(editId) : Date.now(), fecha:g("fecha"), apartado:g("apartado"), equipo:eqObj?eqObj.numero_equipo:g("equipo"), codigo:eqObj?eqObj.codigo_generado:g("equipo"), tipo:g("tipo"), razon:g("razon"), desc, obs_user:g("obs-user")||"SERVICIO COMPLETADO CORRECTAMENTE.", solicitante:g("solicitante") };
     if (editId) { const idx = DB.mantenimientos.findIndex(x=>x.id===Number(editId)); DB.mantenimientos[idx] = item; }
     else DB.mantenimientos.unshift(item);
 
@@ -1073,84 +1078,77 @@ function pdfMaintIndividual() {
 
     const eqObj = DB.equipos.find(x => x.codigo_generado === m.codigo || x.numero_equipo === m.equipo);
     const depto = eqObj ? [eqObj.area, eqObj.area_2, eqObj.area_3].filter(Boolean).join(" / ") : "";
+    const nombreEq = eqObj ? eqObj.detalle : "EQUIPO INFORMÁTICO";
+    const codEq = eqObj ? eqObj.codigo_generado : (m.codigo || m.equipo || "");
     const esPrev = (m.tipo || "").toUpperCase().includes("PREVENTIVO");
     const esCorr = (m.tipo || "").toUpperCase().includes("CORRECTIVO");
     const ancho = doc.internal.pageSize.getWidth() - 60;
+    const colorBarraMenta = [209, 250, 230];
+    const colorTextoVerde = [6, 95, 70];
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.text(`FECHA: ${m.fecha || ""}`, 30, 98);
-    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 335, 98);
+    doc.setTextColor(0, 0, 0);
+    doc.text(`FECHA: ${m.fecha || ""}`, 30, 99);
+    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 335, 99);
 
     doc.autoTable({
-        startY: 106,
+        startY: 109,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4.5 },
         body: [
-            [{ content: "DATOS USUARIO SOLICITANTE", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
-            [{ content: `NOMBRE: ${m.solicitante || ""}`, colSpan: 2 }],
-            [{ content: `DEPARTAMENTO: ${depto}`, colSpan: 2 }]
-        ],
-        columnStyles: { 0: { cellWidth: ancho * 0.5 }, 1: { cellWidth: ancho * 0.5 } }
+            [{ content: "DATOS USUARIO SOLICITANTE", colSpan: 2, styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 } }],
+            [{ content: `NOMBRE: ${m.solicitante || ""}`, styles: { cellWidth: ancho * 0.5 } }, { content: `DEPARTAMENTO: ${depto}`, styles: { cellWidth: ancho * 0.5 } }]
+        ]
     });
 
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 8,
+        startY: doc.lastAutoTable.finalY + 10,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4.5 },
         body: [
-            [{ content: "DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", colSpan: 4, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: "DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", colSpan: 4, styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 } }],
             [
                 { content: "ITEM", styles: { fontStyle: "bold", halign: "center", cellWidth: 45 } },
                 { content: "SOFTWARE/HARDWARE", styles: { fontStyle: "bold", cellWidth: 145 } },
                 { content: "COD EQUIPO", styles: { fontStyle: "bold", cellWidth: 145 } },
                 { content: "REQUERIMIENTO", styles: { fontStyle: "bold", cellWidth: ancho - 335 } }
             ],
-            [
-                { content: "1", styles: { halign: "center" } },
-                m.apartado || "",
-                m.codigo || m.equipo || "",
-                m.razon || ""
-            ],
-            [{ content: `${esPrev ? "[X]" : "[  ]"} PREVENTIVO     ${esCorr ? "[X]" : "[  ]"} CORRECTIVO`, colSpan: 4 }]
+            [{ content: "1", styles: { halign: "center" } }, m.apartado || "", codEq, m.razon || ""],
+            [{ content: `${esPrev ? "[X]" : "[  ]"} PREVENTIVO     ${esCorr ? "[X]" : "[  ]"} CORRECTIVO          FIRMA DEL USUARIO: _______________________`, colSpan: 4, styles: { halign: "center" } }]
         ]
     });
 
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 8,
+        startY: doc.lastAutoTable.finalY + 10,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 5 },
         body: [
-            [{ content: "TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
-            [
-                { content: "DESCRIPCION", styles: { fontStyle: "bold", cellWidth: 115 } },
-                { content: m.desc || "", styles: { cellWidth: ancho - 115 } }
-            ]
+            [{ content: "TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", colSpan: 2, styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 } }],
+            [{ content: "DESCRIPCION", styles: { fontStyle: "bold", cellWidth: 112 } }, { content: m.desc || "", styles: { cellWidth: ancho - 112 } }]
         ]
     });
 
+    const obsFinal = `NOMBRE DEL EQUIPO: ${nombreEq} | CÓDIGO DEL EQUIPO: ${codEq} | OBSERVACIONES: ${m.obs_user || "SIN NOVEDADES ADICIONALES."}`;
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 8,
+        startY: doc.lastAutoTable.finalY + 10,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4.5 },
         body: [
-            [{ content: "CIERRE DE SOLICITUD DE SOPORTE", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
-            [
-                { content: `FECHA: ${m.fecha || ""}`, styles: { cellWidth: 150 } },
-                { content: `OBSERVACION PARA EL USUARIO: ${m.obs_user || ""}`, styles: { cellWidth: ancho - 150 } }
-            ]
+            [{ content: "CIERRE DE SOLICITUD DE SOPORTE", colSpan: 2, styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 } }],
+            [{ content: `FECHA: ${m.fecha || ""}`, styles: { cellWidth: 150 } }, { content: `OBSERVACION PARA EL USUARIO: ${obsFinal}`, styles: { cellWidth: ancho - 150 } }]
         ]
     });
 
-    const yFirma = doc.lastAutoTable.finalY + 48;
+    const yFirma = doc.lastAutoTable.finalY + 52;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.text(`___________________________\nFIRMA DEL SOLICITANTE\n${m.solicitante || ""}`, 160, yFirma, { align: "center" });
-    doc.text("___________________________\nTECNICO INFRAESTRUCTURA TECNOLOGICA\nTNLGA. JENNIFER MARCA", 440, yFirma, { align: "center" });
+    doc.text(`___________________________\nFIRMA DEL SOLICITANTE\nUsuario: ${m.solicitante || ""}`, 160, yFirma, { align: "center" });
+    doc.text("___________________________\nTECNICO INFRAESTRUCTURA TECNOLOGICA\nEncargado: JENNIFER MARCA", 440, yFirma, { align: "center" });
 
     doc.save(`Reporte_Maint_${m.equipo || m.codigo}.pdf`);
 }
@@ -1161,7 +1159,11 @@ function pdfMaintMensual() {
     if (!rows.length) return alert(`No hay mantenimientos en ${mes}/${anio}.`);
     const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
     dibujarHeaderPDF(doc, `REPORTE MENSUAL DE MANTENIMIENTO TIC (${mes}/${anio})`, false);
-    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["Fecha","Código Equipo","Tipo Servicio","Razón","Procedimiento"]], body:rows.map(m=>[m.fecha,m.codigo,m.tipo,m.razon,m.desc]), styles:{fontSize:8}, headStyles:{fillColor:[30,64,175]} });
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["ID","Fecha","Código Equipo","Tipo Servicio","Razón del Mantenimiento","Procedimiento / Solución Ejecutada"]], body:rows.map((m,i)=>[i+1,m.fecha,m.codigo,m.tipo,m.razon,m.desc]), styles:{fontSize:8,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.6}, headStyles:{fillColor:[30,64,175],textColor:[255,255,255],fontStyle:"bold"} });
+    const yPie = doc.lastAutoTable.finalY + 36;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8);
+    doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, yPie, {align:"center"});
+    doc.text("___________________________\nREVISADO Y APROBADO POR:\nGERENCIA GENERAL TT", 560, yPie, {align:"center"});
     doc.save(`Reporte_Mensual_Maint_${mes}_${anio}.pdf`);
 }
 
@@ -1198,19 +1200,22 @@ function descontarStock() {
 function pdfEgresos(tipo) {
     if (!DB.egresos.length) return alert("No hay consumos registrados.");
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
-    dibujarHeaderPDF(doc, `REPORTE ${tipo} DE CONSUMO TIC`, false);
-    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["Material","Cant.","Motivo / Destino","Fecha"]], body:DB.egresos.map(e=>[e.nombre,e.cantidad,e.motivo,e.fecha]), styles:{fontSize:8.5}, headStyles:{fillColor:[22,163,74]} });
+    const titulo = tipo === "ANUAL" ? `AUDITORÍA ANUAL DE CONSUMOS TIC (PERIODO ${new Date().getFullYear()})` : "REPORTE TRIMESTRAL DE CONSUMO DE INFRAESTRUCTURA TIC";
+    dibujarHeaderPDF(doc, titulo, false);
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["Material / Suministro","Cant.","Motivo / Destino","Fecha"]], body:DB.egresos.map(e=>[e.nombre,e.cantidad,e.motivo,e.fecha]), styles:{fontSize:8.5,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.6}, headStyles:{fillColor:tipo==="ANUAL"?[22,163,74]:[30,64,175],textColor:[255,255,255],fontStyle:"bold"} });
     doc.save(`Reporte_${tipo}_Suministros.pdf`);
 }
 function pdfSolicitudCompra() {
     const crit = DB.suministros.filter(s => s.stock <= 1); if (!crit.length) return alert("No hay insumos con stock crítico (0 o 1).");
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
-    dibujarHeaderPDF(doc, "SOLICITUD DE COMPRA DE SUMINISTROS TIC", false);
-    doc.autoTable({ startY:100, margin:{left:30,right:30}, head:[["Insumo Requerido","Categoría","Stock Actual","Stock Mínimo Ideal"]], body:crit.map(s=>[s.nombre,s.cat,`${s.stock} u.`,"5 Unidades"]), styles:{fontSize:8.5}, headStyles:{fillColor:[30,64,175]} });
-    const y = doc.lastAutoTable.finalY + 60;
+    dibujarHeaderPDF(doc, "SOLICITUD DE COMPRA Y REQUISICIÓN GENERAL DE SUMINISTROS TIC", false);
+    doc.setFont("helvetica","normal"); doc.setFontSize(8.5);
+    doc.text(`De: Tnlga. Jennifer Marca Departamento de Infraestructura Tecnológica\nPara: Lic. Maria Chacha Gerente - TRANSTUNDAYME S.A.\nFecha de Emisión: ${HOY()}`, 30, 96);
+    doc.autoTable({ startY:135, margin:{left:30,right:30}, head:[["Insumo / Material Requerido","Categoría","Stock Actual","Stock Mínimo Ideal"]], body:crit.map(s=>[s.nombre,s.cat,`${s.stock} u.`,"5 Unidades"]), styles:{fontSize:8.5,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.6}, headStyles:{fillColor:[30,64,175],textColor:[255,255,255],fontStyle:"bold"} });
+    const y = doc.lastAutoTable.finalY + 55;
     doc.setFont("helvetica","bold"); doc.setFontSize(9);
     doc.text("SOLICITA / REQUIERE\nJennifer Marca IT", 160, y, {align:"center"});
-    doc.text("AUTORIZA / APRUEBA\nLic. Maria Chacha - Gerente", 440, y, {align:"center"});
+    doc.text("AUTORIZA / APRUEBA\nLic. Maria Chacha Gerente Transtundayme", 440, y, {align:"center"});
     doc.save("Solicitud_Compra_Gerencia.pdf");
 }
 
@@ -1249,21 +1254,21 @@ function pdfActaCorreo() {
         startY: 96,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 3.5 },
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.6, cellPadding: 3.5 },
         body: [
-            [{ content: "DATOS DE LA SOLICITUD", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: "DATOS DE LA SOLICITUD", colSpan: 2, styles: { fillColor: [219, 219, 219], fontStyle: "bold", halign: "center" } }],
             [{ content: "FECHA DE SOLICITUD:", styles: { fontStyle: "bold", cellWidth: 210 } }, { content: c.f_sol || "", styles: { cellWidth: ancho - 210 } }],
             [{ content: "DEPARTAMENTO/ÁREA:", styles: { fontStyle: "bold" } }, c.dep || ""],
             [{ content: "NOMBRE SUPERVISOR/SOLICITANTE:", styles: { fontStyle: "bold" } }, c.sup || ""],
             [{ content: "CARGO SUPERVISOR/SOLICITANTE:", styles: { fontStyle: "bold" } }, c.csup || ""],
 
-            [{ content: "INFORMACIÓN DE LOS USUARIOS ASOCIADOS", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: "INFORMACIÓN DE LOS USUARIOS ASOCIADOS", colSpan: 2, styles: { fillColor: [219, 219, 219], fontStyle: "bold", halign: "center" } }],
             [{ content: "NOMBRE COMPLETO:", styles: { fontStyle: "bold" } }, usuariosAssoc],
             [{ content: "NÚMERO DE IDENTIFICACIÓN:", styles: { fontStyle: "bold" } }, cedulasAssoc],
             [{ content: "CARGO:", styles: { fontStyle: "bold" } }, cargosAssoc],
             [{ content: "FECHA DE INGRESO:", styles: { fontStyle: "bold" } }, c.f_act || ""],
 
-            [{ content: "ASIGNACIÓN DEL CORREO ELECTRÓNICO", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: "ASIGNACIÓN DEL CORREO ELECTRÓNICO", colSpan: 2, styles: { fillColor: [219, 219, 219], fontStyle: "bold", halign: "center" } }],
             [{ content: "DIRECCIÓN DE CORREO ASIGNADA:", styles: { fontStyle: "bold" } }, c.correo || ""],
             [{ content: "CONTRASEÑA INICIAL:", styles: { fontStyle: "bold" } }, c.clave || ""],
             [{ content: "FECHA DE ACTIVACIÓN:", styles: { fontStyle: "bold" } }, c.f_act || ""],
@@ -1272,33 +1277,29 @@ function pdfActaCorreo() {
         ]
     });
 
-    const yAcuse = doc.lastAutoTable.finalY + 14;
+    const ySec = doc.lastAutoTable.finalY + 10;
+    doc.autoTable({
+        startY: ySec,
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.6, cellPadding: 6 },
+        body: [
+            [{ content: "ACUSE DE RECIBO Y ACEPTACIÓN POR LOS USUARIOS", styles: { fillColor: [219, 219, 219], fontStyle: "bold", halign: "center" } }],
+            [`Nosotros/Yo, ${usuariosAssoc} (C.I. ${cedulasAssoc}), confirmamos la recepción y activación del correo electrónico empresarial asignado. Entendemos que esta cuenta es propiedad de la empresa y se utilizará exclusivamente para fines laborales, de acuerdo con la Política de Uso de Sistemas de la empresa Transtundayme S.A.\n\nEstado del Correo: ${c.estado || "ACTIVO"}\n\nAl firmar, nos comprometemos a:\n1. Ser responsables de la custodia y confidencialidad de la credencial de acceso.\n2. Notificar inmediatamente al Departamento de I.T. cualquier uso sospechoso de la cuenta.`]
+        ]
+    });
+
+    const yFirmas = doc.lastAutoTable.finalY + 38;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
-    doc.text("ACUSE DE RECIBO Y ACEPTACIÓN POR LOS USUARIOS", 30, yAcuse);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.8);
-    const acuseTexto = `Nosotros/Yo, ${usuariosAssoc} (C.I. ${cedulasAssoc}), confirmamos la recepción y activación del correo electrónico empresarial asignado. Entendemos que esta cuenta es propiedad de la empresa y se utilizará exclusivamente para fines laborales, de acuerdo con la Política de Uso de Sistemas de la empresa Transtundayme S.A.`;
-    const acuseLineas = doc.splitTextToSize(acuseTexto, 552);
-    doc.text(acuseLineas, 30, yAcuse + 12);
-
-    let yComp = yAcuse + 12 + (acuseLineas.length * 10) + 4;
-    doc.setFont("helvetica", "bold");
-    doc.text(`Estado del Correo: ${c.estado || "ACTIVO"}`, 30, yComp);
-    yComp += 12;
-    doc.setFont("helvetica", "normal");
-    doc.text("Al firmar, nos comprometemos a:", 30, yComp);
-    yComp += 11;
-    doc.text("1. Ser responsables de la custodia y confidencialidad de la credencial de acceso.", 36, yComp);
-    yComp += 11;
-    doc.text("2. Notificar inmediatamente al Departamento de I.T. cualquier uso sospechoso de la cuenta.", 36, yComp);
-
-    const yFirmas = yComp + 34;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.text("JENNIFER MARCA\nENTREGA\nTÉCNICO IT", 160, yFirmas, { align: "center" });
-    doc.text(`${c.u1 || ""}\nRECIBE\nUSUARIO`, 440, yFirmas, { align: "center" });
+    if (c.u2) {
+        doc.text(`___________________________\nJENNIFER MARCA\nENTREGA\nTÉCNICO IT`, 115, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${c.u1 || ""}\nRECIBE\nUSUARIO 1`, 306, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${c.u2 || ""}\nRECIBE\nUSUARIO 2`, 495, yFirmas, { align: "center" });
+    } else {
+        doc.text(`___________________________\nJENNIFER MARCA\nENTREGA\nTÉCNICO IT`, 160, yFirmas, { align: "center" });
+        doc.text(`___________________________\n${c.u1 || ""}\nRECIBE\nUSUARIO`, 440, yFirmas, { align: "center" });
+    }
 
     doc.save(`Acta_Correo_${c.u1 || "usuario"}.pdf`);
 }
@@ -1335,8 +1336,8 @@ function pdfInspeccionIndividual() {
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
     dibujarHeaderPDF(doc, "MATRIZ DE INSPECCIÓN ANUAL (MUTA-TIC)", true);
     doc.setFontSize(9); doc.text(`Fecha: ${i.fecha}   |   Código Equipo: ${i.equipo}`, 30, 98);
-    doc.autoTable({ startY:108, margin:{left:30,right:30}, head:[["ID","Componente","Estado","Observaciones"]], body:i.items.map(x=>[x.id,x.nom,x.est,x.obs]), styles:{fontSize:7.5} });
-    doc.text(`Conclusiones: ${i.conclusiones || "SIN OBSERVACIONES."}`, 30, doc.lastAutoTable.finalY + 20);
+    doc.autoTable({ startY:108, margin:{left:30,right:30}, head:[["ID","COMPONENTE EVALUADO","EDO","OBSERVACIONES"]], body:i.items.map(x=>[x.id,x.nom,x.est,x.obs]), styles:{fontSize:7.5,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.5} });
+    doc.text(`CONCLUSIONES GENERALES: ${i.conclusiones || "SIN OBSERVACIONES."}`, 30, doc.lastAutoTable.finalY + 20);
     doc.save(`MUTA_${i.equipo}.pdf`);
 }
 function pdfInspeccionAnual() {
@@ -1344,7 +1345,11 @@ function pdfInspeccionAnual() {
     if (!rows.length) return alert(`No hay inspecciones en ${anio}.`);
     const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
     dibujarHeaderPDF(doc, `INSPECCIÓN ANUAL DE EQUIPOS IT (PERIODO ${anio})`, true);
-    doc.autoTable({ startY:95, margin:{left:25,right:25}, head:[["Fecha","Equipo",...COMPONENTES_MUTA.map(c=>c[0]),"Conclusiones"]], body:rows.map(r=>[r.fecha,r.equipo,...r.items.map(x=>x.est),r.conclusiones]), styles:{fontSize:7} });
+    doc.autoTable({ startY:95, margin:{left:25,right:25}, head:[["Fecha","Equipo",...COMPONENTES_MUTA.map(c=>c[2]),"CONCLUSIONES / OBSERVACIONES GENERALES"]], body:rows.map(r=>[r.fecha,r.equipo,...r.items.map(x=>x.est),r.conclusiones]), styles:{fontSize:6.5,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.5} });
+    const yPie = doc.lastAutoTable.finalY + 35;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8);
+    doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, yPie, {align:"center"});
+    doc.text("___________________________\nREVISADO Y APROBADO POR:\nGERENCIA GENERAL TT", 560, yPie, {align:"center"});
     doc.save(`MUTA_Anual_${anio}.pdf`);
 }
 
@@ -1425,8 +1430,12 @@ function pdfCamaras() {
     dibujarHeaderPDF(doc, "REPORTE TÉCNICO Y DISTRIBUCIÓN DE CÁMARAS CCTV", true);
     doc.addImage(document.getElementById("canvas-cctv").toDataURL("image/png"), "PNG", 30, 95, 730, 400);
     doc.addPage();
-    dibujarHeaderPDF(doc, "CONSOLIDADO GENERAL DE VIDEOVIGILANCIA", true);
-    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["N° Equipo","Modelo","Nombre NVR","Ubicación","Estado"]], body:DB.camaras.map(c=>[c.num,c.mod,c.nvr||"N/A",c.ubi||"N/A",c.estado]), styles:{fontSize:8.5}, headStyles:{fillColor:[30,64,175]} });
+    dibujarHeaderPDF(doc, "CONSOLIDADO GENERAL DE DISPOSITIVOS DE VIDEOVIGILANCIA", true);
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["N° Equipo","Modelo Cámara","Nombre NVR","Ubicación Física","Estado"]], body:DB.camaras.map(c=>[c.num,c.mod,c.nvr||"SIN CONFIGURAR",c.ubi||"PATIO DE MANIOBRAS",c.estado]), styles:{fontSize:8.5,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.6}, headStyles:{fillColor:[30,64,175],textColor:[255,255,255],fontStyle:"bold"} });
+    const yPie = doc.lastAutoTable.finalY + 35;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8);
+    doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, yPie, {align:"center"});
+    doc.text("___________________________\nREVISADO Y APROBADO POR:\nGERENCIA GENERAL", 560, yPie, {align:"center"});
     doc.save("Reporte_CCTV_Transtundayme.pdf");
 }
 </script>
