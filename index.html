@@ -841,8 +841,7 @@ async function marcarSolicitudAtendida(idSol) {
 }
 
 // ==================== LOGIN Y USUARIOS ====================
-async function iniciarSesion() {
-    await cargarDBDesdeSupabase();
+function iniciarSesion() {
     const u = document.getElementById("login-user").value.trim(), p = document.getElementById("login-pass").value.trim();
     const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
     if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }
@@ -852,6 +851,15 @@ async function iniciarSesion() {
     document.getElementById("vista-app").classList.remove("hidden");
     document.getElementById("btn-usuarios").textContent = f.rol === "ADMINISTRADOR" ? "⚙️ Usuarios" : "🔒 Mi Cuenta";
     actualizarHeader(); cargarLogoGuardado(); construirFormularioMUTA();
+
+    cargarDBDesdeSupabase().then((cargado) => {
+        if (cargado) {
+            actualizarHeader();
+            poblarSelectsEquipos();
+        }
+    }).catch((err) => {
+        console.warn("Sincronización en segundo plano pendiente:", err);
+    });
 }
 function cerrarSesion() { userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
 function abrirModalUsuarios() {
