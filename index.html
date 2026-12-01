@@ -10,7 +10,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
-        * { box-sizing: border-box; font-family: Arial, sans-serif; }
+- { box-sizing: border-box; font-family: Arial, sans-serif; }
         body { margin: 0; padding: 12px; background: #f3f4f6; color: #111827; }
         .hidden { display: none !important; }
         #vista-login { position: fixed; inset: 0; background: #e5e7eb; display: flex; justify-content: center; align-items: center; z-index: 100; }
@@ -552,7 +552,7 @@ if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
 let _syncTimer = null;
 
 async function sincronizarDBConSupabase() {
-    if (!sb) return false;
+    if (!sb) return;
     const payload = {
         id: 1,
         data: DB,
@@ -563,9 +563,7 @@ async function sincronizarDBConSupabase() {
         .upsert(payload, { onConflict: "id" });
     if (error) {
         console.warn("Error sincronizando DB con Supabase:", error.message);
-        return false;
     }
-    return true;
 }
 
 const guardarDB = () => {
@@ -584,11 +582,7 @@ async function cargarDBDesdeSupabase() {
         .eq("id", 1)
         .maybeSingle();
 
-    if (error) {
-        console.warn("Error cargando DB desde Supabase:", error.message);
-        return false;
-    }
-    if (!data || !data.data) return false;
+    if (error || !data || !data.data) return false;
     const nube = data.data;
     const tieneDatos = nube && typeof nube === "object" && Object.keys(nube).length > 0;
     if (!tieneDatos) return false;
@@ -601,9 +595,6 @@ async function cargarDBDesdeSupabase() {
         accesos: [], camaras: [], pines: {}
     }, nube);
     if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
-    if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) {
-        localStorage.setItem("tic_logo", DB.formato.logo);
-    }
     localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
     return true;
 }
@@ -704,23 +695,14 @@ function sincronizarResponsableSeleccionado() {
 }
 
 function cargarLogoSolicitudUsuario() {
+    const logoData = localStorage.getItem("tic_logo");
     const imgSol = document.getElementById("sol-logo-img");
     if (!imgSol) return;
-    const logoData = localStorage.getItem("tic_logo") || (DB && DB.formato && DB.formato.logo) || "";
-    if (logoData) {
-        if (!localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", logoData);
-        imgSol.src = logoData;
-        imgSol.classList.remove("hidden");
-        imgSol.onerror = function () {
-            imgSol.classList.add("hidden");
-        };
-    } else {
-        imgSol.src = "logo.png";
-        imgSol.classList.remove("hidden");
-        imgSol.onerror = function () {
-            imgSol.classList.add("hidden");
-        };
-    }
+    imgSol.src = logoData || "logo.png";
+    imgSol.classList.remove("hidden");
+    imgSol.onerror = function () {
+        imgSol.classList.add("hidden");
+    };
 }
 
 function aplicarModoQRUsuario() {
@@ -754,9 +736,13 @@ function aplicarModoQRUsuario() {
     return true;
 }
 
-window.addEventListener("DOMContentLoaded", async () => {
-    await cargarDBDesdeSupabase();
-    if (aplicarModoQRUsuario()) return;
+window.addEventListener("DOMContentLoaded", () => {
+    const esModoQR = aplicarModoQRUsuario();
+    cargarDBDesdeSupabase().then(() => {
+        if (esModoQR) {
+            cargarLogoSolicitudUsuario();
+        }
+    }).catch(() => {});
 });
 
 // ==================== SOLICITUDES DE USUARIOS ====================
@@ -853,7 +839,8 @@ async function marcarSolicitudAtendida(idSol) {
 }
 
 // ==================== LOGIN Y USUARIOS ====================
-function iniciarSesion() {
+async function iniciarSesion() {
+    await cargarDBDesdeSupabase();
     const u = document.getElementById("login-user").value.trim(), p = document.getElementById("login-pass").value.trim();
     const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
     if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }
@@ -863,16 +850,6 @@ function iniciarSesion() {
     document.getElementById("vista-app").classList.remove("hidden");
     document.getElementById("btn-usuarios").textContent = f.rol === "ADMINISTRADOR" ? "⚙️ Usuarios" : "🔒 Mi Cuenta";
     actualizarHeader(); cargarLogoGuardado(); construirFormularioMUTA();
-
-    cargarDBDesdeSupabase().then((cargado) => {
-        if (cargado) {
-            actualizarHeader();
-            cargarLogoGuardado();
-            poblarSelectsEquipos();
-        }
-    }).catch((err) => {
-        console.warn("Sincronización en segundo plano pendiente:", err);
-    });
 }
 function cerrarSesion() { userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
 function abrirModalUsuarios() {
@@ -901,33 +878,8 @@ function abrirModalEncabezado() {
     document.getElementById("modal-encabezado").classList.remove("hidden");
 }
 function guardarEncabezado() { ["codigo","sgcs","revision","fecha"].forEach(k => DB.formato[k] = document.getElementById("enc-"+k).value.trim().toUpperCase()); guardarDB(); actualizarHeader(); cerrarModales(); }
-function cargarLogo(e) {
-    const f = e.target.files[0];
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = ev => {
-        const imgData = ev.target.result;
-        localStorage.setItem("tic_logo", imgData);
-        if (!DB.formato) DB.formato = { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" };
-        DB.formato.logo = imgData;
-        guardarDB();
-        cargarLogoGuardado();
-        cargarLogoSolicitudUsuario();
-    };
-    r.readAsDataURL(f);
-}
-function cargarLogoGuardado() {
-    let d = localStorage.getItem("tic_logo");
-    if (!d && DB && DB.formato && DB.formato.logo) {
-        d = DB.formato.logo;
-        localStorage.setItem("tic_logo", d);
-    }
-    if (d) {
-        document.getElementById("logo-img").src = d;
-        document.getElementById("logo-img").classList.remove("hidden");
-        document.getElementById("logo-placeholder").classList.add("hidden");
-    }
-}
+function cargarLogo(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem("tic_logo", ev.target.result); cargarLogoGuardado(); cargarLogoSolicitudUsuario(); }; r.readAsDataURL(f); }
+function cargarLogoGuardado() { const d = localStorage.getItem("tic_logo"); if (d) { document.getElementById("logo-img").src = d; document.getElementById("logo-img").classList.remove("hidden"); document.getElementById("logo-placeholder").classList.add("hidden"); } }
 function leerFoto(e, k) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => fotosTemp[k] = ev.target.result; r.readAsDataURL(f); }
 function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
 function volverMenu() { document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); }
@@ -961,33 +913,20 @@ function exportarRespaldoJSON() {
 function importarRespaldoJSON(e) {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = async ev => {
+    r.onload = ev => {
         try {
             const parsed = JSON.parse(ev.target.result);
-            if (!parsed || typeof parsed !== "object") {
-                return alert("Archivo JSON vacío o sin estructura válida.");
-            }
             if (parsed.archivos_visuales) {
                 if (parsed.archivos_visuales.logo) localStorage.setItem("tic_logo", parsed.archivos_visuales.logo);
                 if (parsed.archivos_visuales.plano_cctv) localStorage.setItem("tic_plano_cctv", parsed.archivos_visuales.plano_cctv);
                 delete parsed.archivos_visuales;
             }
-            DB = Object.assign({
-                formato: { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" },
-                usuarios: [{ usuario: "admin", contrasena: "transtundayme2026", rol: "ADMINISTRADOR" }],
-                equipos: [], software: [], mantenimientos: [], solicitudes_mant: [],
-                suministros: [], egresos: [], correos: [], inspecciones: [],
-                accesos: [], camaras: [], pines: {}
-            }, parsed);
-            if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
-            localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
-            clearTimeout(_syncTimer);
-            await sincronizarDBConSupabase();
+            DB = parsed;
+            guardarDB();
             alert("Respaldo restaurado con éxito.");
             location.reload();
-        } catch (err) {
-            console.warn("Error al restaurar JSON:", err);
-            alert("Archivo inválido o dañado.");
+        } catch {
+            alert("Archivo inválido.");
         }
     };
     r.readAsText(f);
