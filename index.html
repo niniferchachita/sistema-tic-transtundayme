@@ -899,9 +899,18 @@ function pdfActaEquipo() {
         yResp += lines.length * 10;
     });
 
-    function dibujarEtiquetaValorEnCelda(data, etiqueta, valor, yOffset = 10.5) {
+    function calcularLineasValor(etiqueta, valor, anchoCelda) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        const anchoEtiq = doc.getTextWidth(etiqueta);
+        const maxW = Math.max(24, (anchoCelda - 7) - anchoEtiq);
+        doc.setFont("helvetica", "normal");
+        return doc.splitTextToSize(String(valor || ""), maxW);
+    }
+
+    function dibujarEtiquetaValorEnCelda(data, etiqueta, valor) {
         const xBase = data.cell.x + 3.5;
-        const yBase = data.cell.y + yOffset;
+        const yBase = data.cell.y + 10.5;
         const maxW = data.cell.width - 7;
         doc.setFont("helvetica", "bold");
         doc.setFontSize(8);
@@ -910,8 +919,25 @@ function pdfActaEquipo() {
         const anchoEtiq = doc.getTextWidth(etiqueta);
         doc.setFont("helvetica", "normal");
         const textoRestante = doc.splitTextToSize(String(valor || ""), Math.max(20, maxW - anchoEtiq));
-        doc.text(textoRestante, xBase + anchoEtiq, yBase);
+        doc.text(textoRestante, xBase + anchoEtiq, yBase, { lineHeightFactor: 1.15 });
     }
+
+    const wCol0 = ancho * 0.34;
+    const wCol1 = ancho * 0.33;
+    const wCol2 = ancho * 0.33;
+
+    const lCant = calcularLineasValor("Cantidad: ", "1", wCol0);
+    const lSer = calcularLineasValor("Serie: ", eq.serie || "", wCol1);
+    const lCol = calcularLineasValor("Color: ", eq.color || "", wCol2);
+    const altFila0 = Math.max(20, (Math.max(lCant.length, lSer.length, lCol.length) * 9.5) + 7);
+
+    const lTipo = calcularLineasValor("Tipo: ", eq.detalle || "", wCol0);
+    const lMar = calcularLineasValor("Marca: ", eq.marca || "", wCol1);
+    const lMod = calcularLineasValor("Modelo: ", eq.modelo || "", wCol2);
+    const altFila1 = Math.max(20, (Math.max(lTipo.length, lMar.length, lMod.length) * 9.5) + 7);
+
+    const lCod = calcularLineasValor("Código Único de Identificación: ", eq.codigo_generado || "", ancho);
+    const altFila2 = Math.max(20, (lCod.length * 9.5) + 7);
 
     doc.autoTable({
         startY: yResp + 4,
@@ -919,9 +945,19 @@ function pdfActaEquipo() {
         theme: "grid",
         styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 3.5 },
         body: [
-            ["", "", ""],
-            ["", "", ""],
-            [{ content: "", colSpan: 3 }]
+            [
+                { content: "", styles: { cellWidth: wCol0, minCellHeight: altFila0 } },
+                { content: "", styles: { cellWidth: wCol1, minCellHeight: altFila0 } },
+                { content: "", styles: { cellWidth: wCol2, minCellHeight: altFila0 } }
+            ],
+            [
+                { content: "", styles: { cellWidth: wCol0, minCellHeight: altFila1 } },
+                { content: "", styles: { cellWidth: wCol1, minCellHeight: altFila1 } },
+                { content: "", styles: { cellWidth: wCol2, minCellHeight: altFila1 } }
+            ],
+            [
+                { content: "", colSpan: 3, styles: { minCellHeight: altFila2 } }
+            ]
         ],
         didDrawCell: function (data) {
             if (data.section !== "body") return;
@@ -942,29 +978,34 @@ function pdfActaEquipo() {
     });
 
     const yF = doc.lastAutoTable.finalY;
+    const altoFoto = 112;
     doc.setLineWidth(0.8);
-    doc.rect(30, yF, ancho, 130);
+    doc.rect(30, yF, ancho, altoFoto);
     if (eq.foto) {
-        doc.addImage(eq.foto, "JPEG", 205, yF + 5, 202, 120);
+        doc.addImage(eq.foto, "JPEG", 205, yF + 4, 202, altoFoto - 8);
     } else {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8.5);
-        doc.text("SIN FOTO REGISTRADA", 306, yF + 68, { align: "center" });
+        doc.text("SIN FOTO REGISTRADA", 306, yF + (altoFoto / 2) + 3, { align: "center" });
     }
 
+    const textoObs = "El encargado de sistemas se encarga de la capacitación y la instalación inicial.";
+    const lObs = calcularLineasValor("Observaciones: ", textoObs, ancho);
+    const altObs = Math.max(22, (lObs.length * 9.5) + 8);
+
     doc.autoTable({
-        startY: yF + 130,
+        startY: yF + altoFoto,
         margin: { left: 30, right: 30 },
         theme: "grid",
         styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4 },
         body: [
-            [{ content: "", colSpan: 3 }]
+            [{ content: "", colSpan: 3, styles: { minCellHeight: altObs } }]
         ],
         didDrawCell: function (data) {
             if (data.section === "body" && data.row.index === 0 && data.column.index === 0) {
                 doc.setFillColor(255, 255, 255);
                 doc.rect(data.cell.x + 0.5, data.cell.y + 0.5, data.cell.width - 1, data.cell.height - 1, "F");
-                dibujarEtiquetaValorEnCelda(data, "Observaciones: ", "El encargado de sistemas se encarga de la capacitación y la instalación inicial.", 11.5);
+                dibujarEtiquetaValorEnCelda(data, "Observaciones: ", textoObs);
             }
         }
     });
@@ -981,24 +1022,29 @@ function pdfActaEquipo() {
         ]
     });
 
-    const yFirmas = doc.lastAutoTable.finalY + 46;
+    // Firmas desplazadas hacia abajo hasta la zona marcada en amarillo
+    const yPie = doc.internal.pageSize.getHeight() - 24;
+    const yFirmas = Math.max(doc.lastAutoTable.finalY + 56, 650);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8);
     if (resps.length >= 3) {
-        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 115, yFirmas, { align: "center" });
-        doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 306, yFirmas, { align: "center" });
-        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 495, yFirmas, { align: "center" });
-        doc.text(`___________________________\n${eq.responsable_3 || ""}\nRECIBE\nResponsable 3`, 115, yFirmas + 66, { align: "center" });
+        const yFila1 = Math.min(yFirmas, yPie - 96);
+        const yFila2 = Math.min(yFila1 + 54, yPie - 42);
+        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 115, yFila1, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 306, yFila1, { align: "center" });
+        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 495, yFila1, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable_3 || ""}\nRECIBE\nResponsable 3`, 115, yFila2, { align: "center" });
     } else if (resps.length === 2) {
-        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 115, yFirmas, { align: "center" });
-        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 306, yFirmas, { align: "center" });
-        doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 495, yFirmas, { align: "center" });
+        const yFinal2 = Math.min(yFirmas, yPie - 42);
+        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 115, yFinal2, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable 1`, 306, yFinal2, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 495, yFinal2, { align: "center" });
     } else {
-        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 160, yFirmas, { align: "center" });
-        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable`, 440, yFirmas, { align: "center" });
+        const yFinal1 = Math.min(yFirmas, yPie - 42);
+        doc.text("___________________________\nJENNIFER MARCA\nENTREGA\nEncargado de IT", 160, yFinal1, { align: "center" });
+        doc.text(`___________________________\n${eq.responsable || ""}\nRECIBE\nResponsable`, 440, yFinal1, { align: "center" });
     }
 
-    const yPie = doc.internal.pageSize.getHeight() - 26;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
     doc.text("Elaborado por: ENCARGADO DE SISTEMAS", 30, yPie);
