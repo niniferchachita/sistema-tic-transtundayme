@@ -595,6 +595,10 @@ async function cargarDBDesdeSupabase() {
         accesos: [], camaras: [], pines: {}
     }, nube);
     if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
+    if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
+    if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) {
+        localStorage.setItem("tic_logo", DB.formato.logo);
+    }
     localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
     return true;
 }
@@ -695,14 +699,23 @@ function sincronizarResponsableSeleccionado() {
 }
 
 function cargarLogoSolicitudUsuario() {
-    const logoData = localStorage.getItem("tic_logo");
     const imgSol = document.getElementById("sol-logo-img");
     if (!imgSol) return;
-    imgSol.src = logoData || "logo.png";
-    imgSol.classList.remove("hidden");
-    imgSol.onerror = function () {
-        imgSol.classList.add("hidden");
-    };
+    const logoData = localStorage.getItem("tic_logo") || (DB && DB.formato && DB.formato.logo) || "";
+    if (logoData) {
+        if (!localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", logoData);
+        imgSol.src = logoData;
+        imgSol.classList.remove("hidden");
+        imgSol.onerror = function () {
+            imgSol.classList.add("hidden");
+        };
+    } else {
+        imgSol.src = "logo.png";
+        imgSol.classList.remove("hidden");
+        imgSol.onerror = function () {
+            imgSol.classList.add("hidden");
+        };
+    }
 }
 
 function aplicarModoQRUsuario() {
@@ -878,7 +891,21 @@ function abrirModalEncabezado() {
     document.getElementById("modal-encabezado").classList.remove("hidden");
 }
 function guardarEncabezado() { ["codigo","sgcs","revision","fecha"].forEach(k => DB.formato[k] = document.getElementById("enc-"+k).value.trim().toUpperCase()); guardarDB(); actualizarHeader(); cerrarModales(); }
-function cargarLogo(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem("tic_logo", ev.target.result); cargarLogoGuardado(); cargarLogoSolicitudUsuario(); }; r.readAsDataURL(f); }
+function cargarLogo(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => {
+        const imgData = ev.target.result;
+        localStorage.setItem("tic_logo", imgData);
+        if (!DB.formato) DB.formato = { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" };
+        DB.formato.logo = imgData;
+        guardarDB();
+        cargarLogoGuardado();
+        cargarLogoSolicitudUsuario();
+    };
+    r.readAsDataURL(f);
+}
 function cargarLogoGuardado() { const d = localStorage.getItem("tic_logo"); if (d) { document.getElementById("logo-img").src = d; document.getElementById("logo-img").classList.remove("hidden"); document.getElementById("logo-placeholder").classList.add("hidden"); } }
 function leerFoto(e, k) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => fotosTemp[k] = ev.target.result; r.readAsDataURL(f); }
 function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
