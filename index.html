@@ -548,7 +548,56 @@ let DB = JSON.parse(localStorage.getItem("tic_sistema_completo") || "null") || {
     equipos: [], software: [], mantenimientos: [], solicitudes_mant: [], suministros: [], egresos: [], correos: [], inspecciones: [], accesos: [], camaras: [], pines: {}
 };
 if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
-const guardarDB = () => localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+
+let _syncTimer = null;
+
+async function sincronizarDBConSupabase() {
+    if (!sb) return;
+    const payload = {
+        id: 1,
+        data: DB,
+        actualizado_en: new Date().toISOString()
+    };
+    const { error } = await sb
+        .from("sistema_estado")
+        .upsert(payload, { onConflict: "id" });
+    if (error) {
+        console.warn("Error sincronizando DB con Supabase:", error.message);
+    }
+}
+
+const guardarDB = () => {
+    localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+    clearTimeout(_syncTimer);
+    _syncTimer = setTimeout(() => {
+        sincronizarDBConSupabase();
+    }, 300);
+};
+
+async function cargarDBDesdeSupabase() {
+    if (!sb) return false;
+    const { data, error } = await sb
+        .from("sistema_estado")
+        .select("data")
+        .eq("id", 1)
+        .maybeSingle();
+
+    if (error || !data || !data.data) return false;
+    const nube = data.data;
+    const tieneDatos = nube && typeof nube === "object" && Object.keys(nube).length > 0;
+    if (!tieneDatos) return false;
+
+    DB = Object.assign({
+        formato: { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" },
+        usuarios: [{ usuario: "admin", contrasena: "transtundayme2026", rol: "ADMINISTRADOR" }],
+        equipos: [], software: [], mantenimientos: [], solicitudes_mant: [],
+        suministros: [], egresos: [], correos: [], inspecciones: [],
+        accesos: [], camaras: [], pines: {}
+    }, nube);
+    if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
+    localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+    return true;
+}
 
 let userActivo = null, sel = { eq:null, sw:null, mt:null, sum:null, cr:null, insp:null, acc:null, cam:null };
 let fotosTemp = { eqNueva: "", eqEd: "" };
@@ -649,13 +698,11 @@ function cargarLogoSolicitudUsuario() {
     const logoData = localStorage.getItem("tic_logo");
     const imgSol = document.getElementById("sol-logo-img");
     if (!imgSol) return;
-    if (logoData) {
-        imgSol.src = logoData;
-        imgSol.classList.remove("hidden");
-    } else {
-        imgSol.removeAttribute("src");
+    imgSol.src = logoData || "logo.png";
+    imgSol.classList.remove("hidden");
+    imgSol.onerror = function () {
         imgSol.classList.add("hidden");
-    }
+    };
 }
 
 function aplicarModoQRUsuario() {
@@ -689,8 +736,9 @@ function aplicarModoQRUsuario() {
     return true;
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-    aplicarModoQRUsuario();
+window.addEventListener("DOMContentLoaded", async () => {
+    if (aplicarModoQRUsuario()) return;
+    await cargarDBDesdeSupabase();
 });
 
 // ==================== SOLICITUDES DE USUARIOS ====================
@@ -787,7 +835,8 @@ async function marcarSolicitudAtendida(idSol) {
 }
 
 // ==================== LOGIN Y USUARIOS ====================
-function iniciarSesion() {
+async function iniciarSesion() {
+    await cargarDBDesdeSupabase();
     const u = document.getElementById("login-user").value.trim(), p = document.getElementById("login-pass").value.trim();
     const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
     if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }
@@ -1113,7 +1162,6 @@ function pdfActaEquipo() {
         ]
     });
 
-    // Firmas desplazadas hacia abajo hasta la zona marcada en amarillo
     const yPie = doc.internal.pageSize.getHeight() - 24;
     const yFirmas = Math.max(doc.lastAutoTable.finalY + 56, 650);
     doc.setFont("helvetica", "bold");
@@ -1306,14 +1354,12 @@ function pdfMaintIndividual() {
     const ancho = doc.internal.pageSize.getWidth() - 60;
     const colorGrisBarra = [217, 217, 217];
 
-    // Fila FECHA y TECNICO
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     doc.setTextColor(0, 0, 0);
     doc.text(`FECHA: ${m.fecha || "____________________"}`, 30, 98);
     doc.text("TECNICO: TNLGA. JENNIFER MARCA", 315, 98);
 
-    // 1. DATOS USUARIO SOLICITANTE
     doc.autoTable({
         startY: 106,
         margin: { left: 30, right: 30 },
@@ -1326,7 +1372,6 @@ function pdfMaintIndividual() {
         ]
     });
 
-    // 2. DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD
     doc.autoTable({
         startY: doc.lastAutoTable.finalY + 10,
         margin: { left: 30, right: 30 },
@@ -1349,7 +1394,6 @@ function pdfMaintIndividual() {
         ]
     });
 
-    // 3. TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO
     doc.autoTable({
         startY: doc.lastAutoTable.finalY + 10,
         margin: { left: 30, right: 30 },
@@ -1374,7 +1418,6 @@ function pdfMaintIndividual() {
         ]
     });
 
-    // 4. CIERRE DE SOLICITUD DE SOPORTE
     const obsCierre = `EQUIPO: ${nombreEq} (${codEq}) — ${m.obs_user || "SIN NOVEDADES ADICIONALES."}`;
     doc.autoTable({
         startY: doc.lastAutoTable.finalY + 10,
