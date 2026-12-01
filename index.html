@@ -83,6 +83,9 @@
 
         <label>Responsable del Equipo *</label>
         <input type="text" id="sol-responsable" required placeholder="Nombre y apellido del responsable">
+        <select id="sol-responsable-select" class="hidden" style="margin-top:6px; border-color:#1e40af; font-weight:bold;" onchange="sincronizarResponsableSeleccionado()">
+            <option value="">-- Seleccione quién solicita el mantenimiento --</option>
+        </select>
 
         <label>Razón del Mantenimiento *</label>
         <textarea id="sol-razon" required placeholder="Describa el motivo o falla que requiere mantenimiento..."></textarea>
@@ -603,6 +606,42 @@ function bloquearCampoSoloLectura(inputEl) {
     inputEl.onkeydown = (e) => e.preventDefault();
 }
 
+function configurarSelectorResponsables(textoResponsables) {
+    const selResp = document.getElementById("sol-responsable-select");
+    const inpResp = document.getElementById("sol-responsable");
+    if (!selResp || !inpResp) return;
+
+    const lista = String(textoResponsables || "")
+        .split("/")
+        .map(n => n.trim().toUpperCase())
+        .filter(Boolean);
+
+    selResp.innerHTML = `<option value="">-- Seleccione quién solicita el mantenimiento --</option>`;
+
+    if (lista.length > 1) {
+        lista.forEach(nombre => {
+            const opt = document.createElement("option");
+            opt.value = nombre;
+            opt.textContent = nombre;
+            selResp.appendChild(opt);
+        });
+        selResp.classList.remove("hidden");
+        inpResp.value = lista.join(" / ");
+    } else {
+        selResp.classList.add("hidden");
+        if (lista.length === 1) inpResp.value = lista[0];
+    }
+}
+
+function sincronizarResponsableSeleccionado() {
+    const selResp = document.getElementById("sol-responsable-select");
+    const inpResp = document.getElementById("sol-responsable");
+    if (!selResp || !inpResp) return;
+    if (selResp.value) {
+        inpResp.value = selResp.value;
+    }
+}
+
 function aplicarModoQRUsuario() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("solicitud") !== "1" && window.location.hash !== "#solicitud") return false;
@@ -623,6 +662,7 @@ function aplicarModoQRUsuario() {
 
     bloquearCampoSoloLectura(inpCod);
     bloquearCampoSoloLectura(inpResp);
+    configurarSelectorResponsables(respParam);
 
     if (inpRazon) {
         inpRazon.readOnly = false;
@@ -632,19 +672,26 @@ function aplicarModoQRUsuario() {
     return true;
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-    aplicarModoQRUsuario();
-});
-
-// ==================== SOLICITUDES DE USUARIOS ====================
 async function enviarSolicitudUsuario(e) {
     e.preventDefault();
     const codigo = document.getElementById("sol-codigo").value.trim().toUpperCase();
-    const responsable = document.getElementById("sol-responsable").value.trim().toUpperCase();
-    const razon = document.getElementById("sol-razon").value.trim().toUpperCase();
+    const selResp = document.getElementById("sol-responsable-select");
+    const listaResp = document.getElementById("sol-responsable").value.split("/").map(x => x.trim().toUpperCase()).filter(Boolean);
     const okBox = document.getElementById("sol-msg-ok"), errBox = document.getElementById("sol-msg-err");
     okBox.classList.add("hidden"); errBox.classList.add("hidden");
 
+    let responsable = document.getElementById("sol-responsable").value.trim().toUpperCase();
+    if (listaResp.length > 1) {
+        if (!selResp || !selResp.value) {
+            errBox.textContent = "Seleccione el usuario que está solicitando el mantenimiento antes de enviar.";
+            errBox.classList.remove("hidden");
+            selResp?.focus();
+            return;
+        }
+        responsable = selResp.value.trim().toUpperCase();
+    }
+
+    const razon = document.getElementById("sol-razon").value.trim().toUpperCase();
     const nuevaSol = { id: Date.now(), fecha: HOY(), codigo, responsable, razon, estado: "PENDIENTE" };
 
     if (sb) {
@@ -656,7 +703,8 @@ async function enviarSolicitudUsuario(e) {
     }
 
     document.getElementById("sol-razon").value = "";
-    okBox.textContent = "✅ Solicitud enviada correctamente. El área de Sistemas la revisará y procederá con el mantenimiento.";
+    if (selResp) selResp.value = "";
+    okBox.textContent = `✅ Solicitud enviada correctamente a nombre de ${responsable}.`;
     okBox.classList.remove("hidden");
 }
 
