@@ -73,7 +73,10 @@
 
 <!-- ==================== VISTA PÚBLICA PARA USUARIOS (SOLICITUD DE MANTENIMIENTO) ==================== -->
 <div id="vista-solicitud-usuario" class="hidden">
-    <h2 style="margin:0 0 6px; text-align:center; color:#1e40af; font-size:18px;">🛠️ SOLICITUD DE MANTENIMIENTO TIC</h2>
+    <div style="display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">
+        <img id="sol-logo-img" class="hidden" alt="Logo TRANSTUNDAYME S.A." style="max-height:42px; max-width:120px; object-fit:contain;">
+        <h2 style="margin:0; text-align:center; color:#1e40af; font-size:18px;">🛠️ SOLICITUD DE MANTENIMIENTO TIC</h2>
+    </div>
     <p style="margin:0 0 14px; text-align:center; font-size:12px; color:#475569;">TRANSTUNDAYME S.A. — Complete los datos de su equipo para enviar el requerimiento a Sistemas.</p>
     <div id="sol-msg-ok" class="solicitud-ok hidden"></div>
     <div id="sol-msg-err" class="error-box hidden"></div>
@@ -642,6 +645,19 @@ function sincronizarResponsableSeleccionado() {
     }
 }
 
+function cargarLogoSolicitudUsuario() {
+    const logoData = localStorage.getItem("tic_logo");
+    const imgSol = document.getElementById("sol-logo-img");
+    if (!imgSol) return;
+    if (logoData) {
+        imgSol.src = logoData;
+        imgSol.classList.remove("hidden");
+    } else {
+        imgSol.removeAttribute("src");
+        imgSol.classList.add("hidden");
+    }
+}
+
 function aplicarModoQRUsuario() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("solicitud") !== "1" && window.location.hash !== "#solicitud") return false;
@@ -649,6 +665,7 @@ function aplicarModoQRUsuario() {
     document.getElementById("vista-login").classList.add("hidden");
     document.getElementById("vista-app").classList.add("hidden");
     document.getElementById("vista-solicitud-usuario").classList.remove("hidden");
+    cargarLogoSolicitudUsuario();
 
     const codParam = (params.get("codigo") || params.get("cod") || "").trim().toUpperCase();
     const respParam = (params.get("responsable") || params.get("resp") || "").trim().toUpperCase();
@@ -808,7 +825,7 @@ function abrirModalEncabezado() {
     document.getElementById("modal-encabezado").classList.remove("hidden");
 }
 function guardarEncabezado() { ["codigo","sgcs","revision","fecha"].forEach(k => DB.formato[k] = document.getElementById("enc-"+k).value.trim().toUpperCase()); guardarDB(); actualizarHeader(); cerrarModales(); }
-function cargarLogo(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem("tic_logo", ev.target.result); cargarLogoGuardado(); }; r.readAsDataURL(f); }
+function cargarLogo(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem("tic_logo", ev.target.result); cargarLogoGuardado(); cargarLogoSolicitudUsuario(); }; r.readAsDataURL(f); }
 function cargarLogoGuardado() { const d = localStorage.getItem("tic_logo"); if (d) { document.getElementById("logo-img").src = d; document.getElementById("logo-img").classList.remove("hidden"); document.getElementById("logo-placeholder").classList.add("hidden"); } }
 function leerFoto(e, k) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => fotosTemp[k] = ev.target.result; r.readAsDataURL(f); }
 function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
