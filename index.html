@@ -10,7 +10,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
-- { box-sizing: border-box; font-family: Arial, sans-serif; }
+        * { box-sizing: border-box; font-family: Arial, sans-serif; }
         body { margin: 0; padding: 12px; background: #f3f4f6; color: #111827; }
         .hidden { display: none !important; }
         #vista-login { position: fixed; inset: 0; background: #e5e7eb; display: flex; justify-content: center; align-items: center; z-index: 100; }
@@ -160,11 +160,11 @@
                     <label>Número de Equipo *</label><input type="text" id="eq-numero_equipo" required placeholder="TT0001">
                     <label>Tipo de Entrega *</label>
                     <select id="eq-tipo_entrega">
-    <option>ASIGNACIÓN COMPARTIDA</option>
-    <option>ASIGNACIÓN</option>
-    <option>PRÉSTAMO</option>
-    <option>RENOVACIÓN</option>
-</select>
+                        <option>ASIGNACIÓN COMPARTIDA</option>
+                        <option>ASIGNACIÓN</option>
+                        <option>PRÉSTAMO</option>
+                        <option>RENOVACIÓN</option>
+                    </select>
                     <label>Foto Real del Equipo</label><input type="file" id="eq-foto" accept="image/*" onchange="leerFoto(event, 'eqNueva')">
                     <button type="submit" class="btn btn-full" style="background:#1e40af;">💾 Guardar Nuevo Ítem</button>
                 </form>
@@ -503,12 +503,13 @@
     <label>Responsable 3</label><input type="text" id="ed-responsable_3">
     <label>Serie *</label><input type="text" id="ed-serie">
     <label>N° Equipo *</label><input type="text" id="ed-numero_equipo">
+    <label>Tipo Entrega</label>
     <select id="ed-tipo_entrega">
-    <option>ASIGNACIÓN COMPARTIDA</option>
-    <option>ASIGNACIÓN</option>
-    <option>PRÉSTAMO</option>
-    <option>RENOVACIÓN</option>
-</select>
+        <option>ASIGNACIÓN COMPARTIDA</option>
+        <option>ASIGNACIÓN</option>
+        <option>PRÉSTAMO</option>
+        <option>RENOVACIÓN</option>
+    </select>
     <label>Cambiar Foto</label><input type="file" accept="image/*" onchange="leerFoto(event, 'eqEd')">
     <button class="btn btn-full" style="background:#0284c7;" onclick="guardarEdicionEquipo()">💾 Guardar Cambios</button>
     <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cancelar</button>
@@ -839,77 +840,88 @@ function guardarEdicionEquipo() {
 function darBajaEquipo() { const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo."); if (confirm(`¿Dar de baja ${eq.numero_equipo}?`)) { eq.estado="BAJA"; guardarDB(); renderEquipos(); } }
 
 function pdfActaEquipo() {
-    const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo.");
-    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
-    dibujarHeaderPDF(doc, "ACTA DE ENTREGA DE EQUIPO", true, "REG-B-TIC-002", "2");
+    const eq = DB.equipos.find(x => x.id === sel.eq);
+    if (!eq) return alert("Seleccione un equipo.");
+    const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+    dibujarHeaderPDF(doc, "ACTA DE ENTREGA DE EQUIPO", true, DB.formato.codigo || "REG-B-TIC-006", DB.formato.revision || "1");
 
-const t = eq.tipo_entrega || "";
-    const chkAsig = t.includes("ASIGNACIÓN") ? "X" : " ";
-    const chkPres = t.includes("PRÉSTAMO") ? "X" : " ";
-    const chkRen = t.includes("RENOVACIÓN") ? "X" : " ";
-    const chkOtra = (chkAsig === " " && chkPres === " " && chkRen === " ") ? "X" : " ";
+    const resps = [eq.responsable, eq.responsable_2, eq.responsable_3].filter(Boolean);
+    const textoDestinatarios = resps.length > 1
+        ? `${resps.slice(0, -1).join(", ")} y a ${resps[resps.length - 1]}`
+        : (resps[0] || "");
+    const areas = [eq.area, eq.area_2, eq.area_3].filter(Boolean).join(" / ");
 
-    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
-    doc.text(`Tipo entrega:   Asignación (${chkAsig})     Préstamo (${chkPres})     Renovación (${chkRen})     Otra (${chkOtra}) ${t === "ASIGNACIÓN COMPARTIDA" ? "(COMPARTIDA)" : (chkOtra === "X" ? t : "")}`, 30, 98);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.text(`Tipo entrega: ${eq.tipo_entrega || ""}`, 30, 98);
 
-    const resps = [eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(", ");
-    const areas = [eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ");
-    doc.setFont("helvetica","normal"); doc.setFontSize(8.5);
-    doc.text(doc.splitTextToSize(`Por medio de la presente se hace entrega a ${resps} (${areas}) el equipo abajo descrito, debiendo respetar las siguientes responsabilidades:`, 552), 30, 114);
-
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    const respLineas = [
+    const intro = `Por medio de la presente se hace entrega a ${textoDestinatarios} Áreas: ${areas} del equipo de infraestructura tecnológica abajo descrito, debiendo respetar y cumplir las siguientes responsabilidades:`;
+    const introLineas = doc.splitTextToSize(intro, 552);
+    doc.text(introLineas, 30, 112);
+
+    const respItems = [
         "• Acatar y respetar las políticas, estándares y procedimientos de sistemas.",
         "• Utilizar los equipos de acuerdo a sus requerimientos y sólo para fines de trabajo.",
         "• Garantizar el buen manejo y custodio de los equipos designados.",
         "• Notificar inmediatamente a Gerencia cuando exista algún incidente (robo, extravío, daño físico, virus, etc.) que afecte de manera directa a un equipo de la empresa."
     ];
-    let yResp = 136;
-    respLineas.forEach(l => {
-        const split = doc.splitTextToSize(l, 540);
-        doc.text(split, 38, yResp);
-        yResp += split.length * 10.5;
+    let yResp = 112 + (introLineas.length * 10.5) + 4;
+    respItems.forEach(item => {
+        const lines = doc.splitTextToSize(item, 540);
+        doc.text(lines, 36, yResp);
+        yResp += lines.length * 10;
     });
 
     doc.autoTable({
         startY: yResp + 4,
-        margin:{left:30,right:30},
-        theme:"grid",
-        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:4},
-        body:[
-            [`Cantidad: 1`, `Serie: ${eq.serie}`, `Color: ${eq.color}`],
-            [`Tipo: ${eq.detalle} (${eq.codigo_generado})`, `Marca: ${eq.marca}`, `Modelo: ${eq.modelo}`],
-            [{content:`Detalle: ${eq.material || eq.detalle} (${eq.codigo_generado})`, colSpan:3}]
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 3.5 },
+        body: [
+            [`Cantidad: 1`, `Serie: ${eq.serie || ""}`, `Color: ${eq.color || ""}`],
+            [`Tipo: ${eq.detalle || ""}`, `Marca: ${eq.marca || ""}`, `Código Único de Identificación: ${eq.codigo_generado || ""}`],
+            [{ content: `Modelo: ${eq.modelo || ""}`, colSpan: 3 }],
+            [{ content: "Observaciones: El encargado de sistemas se encarga de la capacitación y la instalación inicial.", colSpan: 3 }]
         ]
     });
 
     const yF = doc.lastAutoTable.finalY;
-    doc.setLineWidth(0.8); doc.rect(30, yF, 552, 130);
-    if (eq.foto) doc.addImage(eq.foto, "JPEG", 208, yF+5, 196, 120);
-    else { doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.text("SIN FOTO REGISTRADA", 306, yF+68, {align:"center"}); }
+    doc.rect(30, yF, 552, 125);
+    if (eq.foto) {
+        doc.addImage(eq.foto, "JPEG", 205, yF + 5, 202, 115);
+    } else {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8.5);
+        doc.text("SIN FOTO REGISTRADA", 306, yF + 65, { align: "center" });
+    }
 
     const [dia, mes, anio] = (eq.fecha_entrega || HOY()).split("/");
     doc.autoTable({
-        startY: yF + 130,
-        margin:{left:30,right:30},
-        theme:"grid",
-        styles:{fontSize:8,textColor:0,lineColor:0,cellPadding:3,halign:"center"},
-        body:[
-            [{content:"Observaciones: El encargado de sistemas se encarga de la capacitación y la instalación inicial", colSpan:6, styles:{halign:"left"}}],
-            [{content:"Fecha", colSpan:2}, {content:`DÍA\n${dia||""}`}, {content:`MES\n${mes||""}`}, {content:`AÑO\n${anio||""}`}, ""]
+        startY: yF + 125,
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 3, halign: "center" },
+        body: [
+            ["DÍA", "MES", "AÑO"],
+            [dia || "", mes || "", anio || ""],
+            [{ content: `Fecha: ${eq.fecha_entrega || HOY()}`, colSpan: 3, styles: { halign: "left" } }]
         ]
     });
 
-    const yFirma = doc.lastAutoTable.finalY + 34;
-    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
-    doc.text("___________________________\nENTREGA\nTnlga. Jennifer Marca", 160, yFirma, {align:"center"});
-    doc.text(`___________________________\nRECIBE\n${eq.responsable}`, 440, yFirma, {align:"center"});
+    const yFirmas = doc.lastAutoTable.finalY + 26;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.text(`${eq.responsable || ""}\nRECIBE\nResponsable 1`, 115, yFirmas, { align: "center" });
+    doc.text(`${eq.responsable_2 || ""}\nRECIBE\nResponsable 2`, 306, yFirmas, { align: "center" });
+    doc.text("JENNIFER MARCA\nENTREGA\nEncargado de IT", 495, yFirmas, { align: "center" });
 
-    const yPie = doc.internal.pageSize.getHeight() - 32;
-    doc.setFont("helvetica","normal"); doc.setFontSize(7.5);
+    const yPie = doc.internal.pageSize.getHeight() - 28;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
     doc.text("Elaborado por: ENCARGADO DE SISTEMAS", 30, yPie);
-    doc.text("Revisado y Aprobado por: GERENTE", 250, yPie);
-    doc.text("Vigente desde: AGOSTO 2025", 460, yPie);
+    doc.text("Aprobado por: GERENTE", 450, yPie);
 
     doc.save(`Acta_${eq.numero_equipo}.pdf`);
 }
@@ -960,10 +972,25 @@ function renderSoftware() {
     });
 }
 function eliminarSoftware() { if (!sel.sw) return alert("Seleccione una licencia."); if (confirm("¿Dar de baja licencia?")) { DB.software = DB.software.filter(x => x.id!==sel.sw); guardarDB(); renderSoftware(); } }
+
 function pdfSoftwareGeneral() {
-    const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
+    const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "letter" });
     dibujarHeaderPDF(doc, "REPORTE CONSOLIDADO DE SOFTWARE Y LICENCIAS TIC", false);
-    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["Equipo","Software","Versión","Tipo Licencia","Serial","Vencimiento"]], body:DB.software.map(s=>[s.equipo,s.nombre,s.version,s.tipo,s.clave,s.f_venc]), styles:{fontSize:8}, headStyles:{fillColor:[30,64,175]} });
+    doc.autoTable({
+        startY: 95,
+        margin: { left: 30, right: 30 },
+        head: [["ID", "Equipo Vinculado", "Software / Suite", "Versión", "Tipo Licencia", "Clave de Producto (Serial)", "F. Vencimiento"]],
+        body: DB.software.map((s, idx) => [idx + 1, s.equipo, s.nombre, s.version, s.tipo, s.clave, s.f_venc]),
+        styles: { fontSize: 8, textColor: 0, lineColor: 0 },
+        headStyles: { fillColor: [209, 250, 230], textColor: [6, 95, 70], fontStyle: "bold" }
+    });
+
+    const yPie = doc.lastAutoTable.finalY + 34;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.text("GENERADO POR:\nTnlga. Jennifer Marca\nDEPARTAMENTO DE INFRAESTRUCTURA TIC", 180, yPie, { align: "center" });
+    doc.text("REVISADO POR:\nGERENCIA GENERAL\nTRANSTUNDAYME S.A.", 560, yPie, { align: "center" });
+
     doc.save("Reporte_Software_TIC.pdf");
 }
 
@@ -1025,115 +1052,82 @@ function pdfMaintIndividual() {
 
     const eqObj = DB.equipos.find(x => x.codigo_generado === m.codigo || x.numero_equipo === m.equipo);
     const depto = eqObj ? [eqObj.area, eqObj.area_2, eqObj.area_3].filter(Boolean).join(" / ") : "";
-    const reqTexto = m.razon || "";
-    const procTexto = m.desc || "";
-    const obsTexto = m.obs_user || "";
     const esPrev = (m.tipo || "").toUpperCase().includes("PREVENTIVO");
     const esCorr = (m.tipo || "").toUpperCase().includes("CORRECTIVO");
-
-    const colorBarraMenta = [209, 250, 230];
-    const colorTextoVerde = [6, 95, 70];
-    const anchoUtil = doc.internal.pageSize.getWidth() - 60;
+    const ancho = doc.internal.pageSize.getWidth() - 60;
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.setTextColor(0, 0, 0);
-    doc.text(`FECHA: ${m.fecha || ""}`, 30, 99);
-    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 335, 99);
+    doc.text(`FECHA: ${m.fecha || ""}`, 30, 98);
+    doc.text("TECNICO: TNLGA. JENNIFER MARCA", 335, 98);
 
-    // 1. DATOS USUARIO SOLICITANTE
     doc.autoTable({
-        startY: 109,
+        startY: 106,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4.5 },
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
         body: [
-            [{
-                content: "DATOS USUARIO SOLICITANTE",
-                colSpan: 2,
-                styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 }
-            }],
-            [
-                { content: `NOMBRE: ${m.solicitante || ""}`, styles: { cellWidth: anchoUtil * 0.5 } },
-                { content: `DEPARTAMENTO: ${depto}`, styles: { cellWidth: anchoUtil * 0.5 } }
-            ]
-        ]
+            [{ content: "DATOS USUARIO SOLICITANTE", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: `NOMBRE: ${m.solicitante || ""}`, colSpan: 2 }],
+            [{ content: `DEPARTAMENTO: ${depto}`, colSpan: 2 }]
+        ],
+        columnStyles: { 0: { cellWidth: ancho * 0.5 }, 1: { cellWidth: ancho * 0.5 } }
     });
 
-    // 2. DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 10,
+        startY: doc.lastAutoTable.finalY + 8,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4.5 },
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
         body: [
-            [{
-                content: "DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD",
-                colSpan: 4,
-                styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 }
-            }],
+            [{ content: "DESCRIPCIÓN DEL REQUERIMIENTO O SOLICITUD", colSpan: 4, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
             [
-                { content: "ITEM", styles: { fontStyle: "bold", halign: "center", cellWidth: 48 } },
+                { content: "ITEM", styles: { fontStyle: "bold", halign: "center", cellWidth: 45 } },
                 { content: "SOFTWARE/HARDWARE", styles: { fontStyle: "bold", cellWidth: 145 } },
                 { content: "COD EQUIPO", styles: { fontStyle: "bold", cellWidth: 145 } },
-                { content: "REQUERIMIENTO", styles: { fontStyle: "bold", cellWidth: anchoUtil - 338 } }
+                { content: "REQUERIMIENTO", styles: { fontStyle: "bold", cellWidth: ancho - 335 } }
             ],
             [
                 { content: "1", styles: { halign: "center" } },
-                m.apartado || "HARDWARE",
+                m.apartado || "",
                 m.codigo || m.equipo || "",
-                reqTexto
+                m.razon || ""
             ],
-            [{
-                content: `${esPrev ? "[X]" : "[  ]"} PREVENTIVO     ${esCorr ? "[X]" : "[  ]"} CORRECTIVO          FIRMA DEL USUARIO: _______________________`,
-                colSpan: 4,
-                styles: { halign: "center" }
-            }]
+            [{ content: `${esPrev ? "[X]" : "[  ]"} PREVENTIVO     ${esCorr ? "[X]" : "[  ]"} CORRECTIVO`, colSpan: 4 }]
         ]
     });
 
-    // 3. TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 10,
+        startY: doc.lastAutoTable.finalY + 8,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 5 },
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
         body: [
-            [{
-                content: "TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO",
-                colSpan: 2,
-                styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 }
-            }],
+            [{ content: "TIPO Y DESCRIPCIÓN DE PROCEDIMIENTO DEL MANTENIMIENTO DEL EQUIPO", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
             [
-                { content: "DESCRIPCION", styles: { fontStyle: "bold", cellWidth: 112 } },
-                { content: procTexto, styles: { cellWidth: anchoUtil - 112 } }
+                { content: "DESCRIPCION", styles: { fontStyle: "bold", cellWidth: 115 } },
+                { content: m.desc || "", styles: { cellWidth: ancho - 115 } }
             ]
         ]
     });
 
-    // 4. CIERRE DE SOLICITUD DE SOPORTE
     doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 10,
+        startY: doc.lastAutoTable.finalY + 8,
         margin: { left: 30, right: 30 },
         theme: "grid",
-        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.7, cellPadding: 4.5 },
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 4 },
         body: [
-            [{
-                content: "CIERRE DE SOLICITUD DE SOPORTE",
-                colSpan: 2,
-                styles: { fillColor: colorBarraMenta, textColor: colorTextoVerde, fontStyle: "bold", lineWidth: 0 }
-            }],
+            [{ content: "CIERRE DE SOLICITUD DE SOPORTE", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
             [
-                { content: `FECHA: ${m.fecha || ""}`, styles: { cellWidth: 155 } },
-                { content: `OBSERVACION PARA EL USUARIO: ${obsTexto}`, styles: { cellWidth: anchoUtil - 155 } }
+                { content: `FECHA: ${m.fecha || ""}`, styles: { cellWidth: 150 } },
+                { content: `OBSERVACION PARA EL USUARIO: ${m.obs_user || ""}`, styles: { cellWidth: ancho - 150 } }
             ]
         ]
     });
 
-    const yFirma = doc.lastAutoTable.finalY + 56;
+    const yFirma = doc.lastAutoTable.finalY + 48;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.setTextColor(0, 0, 0);
     doc.text(`___________________________\nFIRMA DEL SOLICITANTE\n${m.solicitante || ""}`, 160, yFirma, { align: "center" });
     doc.text("___________________________\nTECNICO INFRAESTRUCTURA TECNOLOGICA\nTNLGA. JENNIFER MARCA", 440, yFirma, { align: "center" });
 
@@ -1218,17 +1212,76 @@ function renderCorreos() {
 }
 function desvincularCorreo() { const c = DB.correos.find(x=>x.id===sel.cr); if(!c) return alert("Seleccione un correo."); c.estado="DESVINCULADO"; guardarDB(); renderCorreos(); }
 function eliminarCorreo() { if(!sel.cr) return alert("Seleccione un correo."); if(confirm("¿Eliminar registro?")) { DB.correos=DB.correos.filter(x=>x.id!==sel.cr); guardarDB(); renderCorreos(); } }
+
 function pdfActaCorreo() {
-    const c = DB.correos.find(x=>x.id===sel.cr); if(!c) return alert("Seleccione un correo.");
-    const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" });
-    dibujarHeaderPDF(doc, "ASIGNACIÓN DE CORREO ELECTRÓNICO", true);
-    doc.autoTable({ startY:100, margin:{left:30,right:30}, theme:"grid", styles:{fontSize:8.5,textColor:0,lineColor:0}, body:[["Departamento:",c.dep],["Usuario(s):",[c.u1,c.u2].filter(Boolean).join(" / ")],["Cédula(s):",[c.c1,c.c2].filter(Boolean).join(" / ")],["Correo Asignado:",c.correo],["Contraseña Inicial:",c.clave],["Fecha Activación:",c.f_act],["Estado:",c.estado]] });
-    const y = doc.lastAutoTable.finalY + 70;
-    doc.setFont("helvetica","bold"); doc.setFontSize(8.5);
-    doc.text("___________________________\nJENNIFER MARCA - ENTREGA", 160, y, {align:"center"});
-    doc.text(`___________________________\n${c.u1} - RECIBE`, 440, y, {align:"center"});
-    doc.save(`Acta_Correo_${c.u1}.pdf`);
+    const c = DB.correos.find(x => x.id === sel.cr);
+    if (!c) return alert("Seleccione un correo.");
+    const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+    dibujarHeaderPDF(doc, "ASIGNACIÓN DE CUENTA DE CORREO ELECTRÓNICO INSTITUCIONAL", true, "REG-B-TIC-006", "1");
+
+    const usuariosAssoc = [c.u1, c.u2].filter(Boolean).join(" / ");
+    const cedulasAssoc = [c.c1, c.c2].filter(Boolean).join(" / ");
+    const cargosAssoc = [c.ca1, c.ca2].filter(Boolean).join(" / ");
+    const ancho = doc.internal.pageSize.getWidth() - 60;
+
+    doc.autoTable({
+        startY: 96,
+        margin: { left: 30, right: 30 },
+        theme: "grid",
+        styles: { fontSize: 8, textColor: 0, lineColor: 0, cellPadding: 3.5 },
+        body: [
+            [{ content: "DATOS DE LA SOLICITUD", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: "FECHA DE SOLICITUD:", styles: { fontStyle: "bold", cellWidth: 210 } }, { content: c.f_sol || "", styles: { cellWidth: ancho - 210 } }],
+            [{ content: "DEPARTAMENTO/ÁREA:", styles: { fontStyle: "bold" } }, c.dep || ""],
+            [{ content: "NOMBRE SUPERVISOR/SOLICITANTE:", styles: { fontStyle: "bold" } }, c.sup || ""],
+            [{ content: "CARGO SUPERVISOR/SOLICITANTE:", styles: { fontStyle: "bold" } }, c.csup || ""],
+
+            [{ content: "INFORMACIÓN DE LOS USUARIOS ASOCIADOS", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: "NOMBRE COMPLETO:", styles: { fontStyle: "bold" } }, usuariosAssoc],
+            [{ content: "NÚMERO DE IDENTIFICACIÓN:", styles: { fontStyle: "bold" } }, cedulasAssoc],
+            [{ content: "CARGO:", styles: { fontStyle: "bold" } }, cargosAssoc],
+            [{ content: "FECHA DE INGRESO:", styles: { fontStyle: "bold" } }, c.f_act || ""],
+
+            [{ content: "ASIGNACIÓN DEL CORREO ELECTRÓNICO", colSpan: 2, styles: { fillColor: [209, 250, 230], fontStyle: "bold" } }],
+            [{ content: "DIRECCIÓN DE CORREO ASIGNADA:", styles: { fontStyle: "bold" } }, c.correo || ""],
+            [{ content: "CONTRASEÑA INICIAL:", styles: { fontStyle: "bold" } }, c.clave || ""],
+            [{ content: "FECHA DE ACTIVACIÓN:", styles: { fontStyle: "bold" } }, c.f_act || ""],
+            [{ content: "OBSERVACIONES:", styles: { fontStyle: "bold" } }, c.obs || ""],
+            [{ content: "CORREO A REDIRECCIONAR (SI APLICA):", styles: { fontStyle: "bold" } }, ""]
+        ]
+    });
+
+    const yAcuse = doc.lastAutoTable.finalY + 14;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.text("ACUSE DE RECIBO Y ACEPTACIÓN POR LOS USUARIOS", 30, yAcuse);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    const acuseTexto = `Nosotros/Yo, ${usuariosAssoc} (C.I. ${cedulasAssoc}), confirmamos la recepción y activación del correo electrónico empresarial asignado. Entendemos que esta cuenta es propiedad de la empresa y se utilizará exclusivamente para fines laborales, de acuerdo con la Política de Uso de Sistemas de la empresa Transtundayme S.A.`;
+    const acuseLineas = doc.splitTextToSize(acuseTexto, 552);
+    doc.text(acuseLineas, 30, yAcuse + 12);
+
+    let yComp = yAcuse + 12 + (acuseLineas.length * 10) + 4;
+    doc.setFont("helvetica", "bold");
+    doc.text(`Estado del Correo: ${c.estado || "ACTIVO"}`, 30, yComp);
+    yComp += 12;
+    doc.setFont("helvetica", "normal");
+    doc.text("Al firmar, nos comprometemos a:", 30, yComp);
+    yComp += 11;
+    doc.text("1. Ser responsables de la custodia y confidencialidad de la credencial de acceso.", 36, yComp);
+    yComp += 11;
+    doc.text("2. Notificar inmediatamente al Departamento de I.T. cualquier uso sospechoso de la cuenta.", 36, yComp);
+
+    const yFirmas = yComp + 34;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.text("JENNIFER MARCA\nENTREGA\nTÉCNICO IT", 160, yFirmas, { align: "center" });
+    doc.text(`${c.u1 || ""}\nRECIBE\nUSUARIO`, 440, yFirmas, { align: "center" });
+
+    doc.save(`Acta_Correo_${c.u1 || "usuario"}.pdf`);
 }
+
 function excelCorreos() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.correos), "CORREOS"); XLSX.writeFile(wb, "Control_Correos_TIC.xlsx"); }
 
 // ==================== 6. INSPECCIÓN MUTA ====================
