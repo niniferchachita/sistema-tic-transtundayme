@@ -248,10 +248,10 @@
                     <label>Fecha (DD/MM/AAAA) *</label><input type="text" id="mt-fecha" required>
                     <label>Apartado *</label>
                     <select id="mt-apartado">
-    <option>MANTENIMIENTO DE EQUIPOS</option>
-    <option>MANTENIMIENTO DE IMPRESORAS</option>
-    <option>MANTENIMIENTO DE SOFTWARE</option>
-</select>
+                        <option>MANTENIMIENTO DE EQUIPOS</option>
+                        <option>MANTENIMIENTO DE IMPRESORAS</option>
+                        <option>MANTENIMIENTO DE SOFTWARE</option>
+                    </select>
                     <label>Equipo (Código o N° Equipo) *</label><input type="text" id="mt-equipo" list="lista-equipos-mt" required placeholder="Ej: IT_MONTT0001LOG-1234 o TT0001">
                     <datalist id="lista-equipos-mt"></datalist>
                     <label>Tipo de Trabajo *</label>
@@ -672,6 +672,11 @@ function aplicarModoQRUsuario() {
     return true;
 }
 
+window.addEventListener("DOMContentLoaded", () => {
+    aplicarModoQRUsuario();
+});
+
+// ==================== SOLICITUDES DE USUARIOS ====================
 async function enviarSolicitudUsuario(e) {
     e.preventDefault();
     const codigo = document.getElementById("sol-codigo").value.trim().toUpperCase();
@@ -837,7 +842,24 @@ function exportarRespaldoJSON() {
 }
 function importarRespaldoJSON(e) {
     const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader(); r.onload = ev => { try { DB = JSON.parse(ev.target.result); guardarDB(); alert("Respaldo restaurado con éxito."); location.reload(); } catch { alert("Archivo inválido."); } }; r.readAsText(f);
+    const r = new FileReader();
+    r.onload = ev => {
+        try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed.archivos_visuales) {
+                if (parsed.archivos_visuales.logo) localStorage.setItem("tic_logo", parsed.archivos_visuales.logo);
+                if (parsed.archivos_visuales.plano_cctv) localStorage.setItem("tic_plano_cctv", parsed.archivos_visuales.plano_cctv);
+                delete parsed.archivos_visuales;
+            }
+            DB = parsed;
+            guardarDB();
+            alert("Respaldo restaurado con éxito.");
+            location.reload();
+        } catch {
+            alert("Archivo inválido.");
+        }
+    };
+    r.readAsText(f);
 }
 
 function dibujarHeaderPDF(doc, titulo, conMeta = true, codDoc = null, revDoc = null) {
