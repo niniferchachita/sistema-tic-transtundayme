@@ -552,7 +552,7 @@ if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
 let _syncTimer = null;
 
 async function sincronizarDBConSupabase() {
-    if (!sb) return;
+    if (!sb) return false;
     const payload = {
         id: 1,
         data: DB,
@@ -563,7 +563,9 @@ async function sincronizarDBConSupabase() {
         .upsert(payload, { onConflict: "id" });
     if (error) {
         console.warn("Error sincronizando DB con Supabase:", error.message);
+        return false;
     }
+    return true;
 }
 
 const guardarDB = () => {
@@ -582,7 +584,11 @@ async function cargarDBDesdeSupabase() {
         .eq("id", 1)
         .maybeSingle();
 
-    if (error || !data || !data.data) return false;
+    if (error) {
+        console.warn("Error cargando DB desde Supabase:", error.message);
+        return false;
+    }
+    if (!data || !data.data) return false;
     const nube = data.data;
     const tieneDatos = nube && typeof nube === "object" && Object.keys(nube).length > 0;
     if (!tieneDatos) return false;
@@ -909,20 +915,33 @@ function exportarRespaldoJSON() {
 function importarRespaldoJSON(e) {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = ev => {
+    r.onload = async ev => {
         try {
             const parsed = JSON.parse(ev.target.result);
+            if (!parsed || typeof parsed !== "object") {
+                return alert("Archivo JSON vacío o sin estructura válida.");
+            }
             if (parsed.archivos_visuales) {
                 if (parsed.archivos_visuales.logo) localStorage.setItem("tic_logo", parsed.archivos_visuales.logo);
                 if (parsed.archivos_visuales.plano_cctv) localStorage.setItem("tic_plano_cctv", parsed.archivos_visuales.plano_cctv);
                 delete parsed.archivos_visuales;
             }
-            DB = parsed;
-            guardarDB();
+            DB = Object.assign({
+                formato: { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" },
+                usuarios: [{ usuario: "admin", contrasena: "transtundayme2026", rol: "ADMINISTRADOR" }],
+                equipos: [], software: [], mantenimientos: [], solicitudes_mant: [],
+                suministros: [], egresos: [], correos: [], inspecciones: [],
+                accesos: [], camaras: [], pines: {}
+            }, parsed);
+            if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
+            localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+            clearTimeout(_syncTimer);
+            await sincronizarDBConSupabase();
             alert("Respaldo restaurado con éxito.");
             location.reload();
-        } catch {
-            alert("Archivo inválido.");
+        } catch (err) {
+            console.warn("Error al restaurar JSON:", err);
+            alert("Archivo inválido o dañado.");
         }
     };
     r.readAsText(f);
