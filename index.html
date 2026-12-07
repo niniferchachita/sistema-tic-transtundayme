@@ -542,12 +542,42 @@ const COMPONENTES_MUTA = [
     ["14","SEGURIDAD","Antivirus / Endpoint"],["15","SEGURIDAD","Firewall Local"],["16","SEGURIDAD","Copias de Seguros"],["17","SEGURIDAD","Gestión de Privilegios"]
 ];
 
-let DB = JSON.parse(localStorage.getItem("tic_sistema_completo") || "null") || {
+// Convierte texto a HTML seguro (evita que un dato guardado ejecute código al mostrarse en pantalla)
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const DB_BASE = () => ({
     formato: { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" },
     usuarios: [{ usuario: "admin", contrasena: "transtundayme2026", rol: "ADMINISTRADOR" }],
     equipos: [], software: [], mantenimientos: [], solicitudes_mant: [], suministros: [], egresos: [], correos: [], inspecciones: [], accesos: [], camaras: [], pines: {}
-};
-if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
+});
+// Completa lo que falte (listas vacías, encabezado, usuario admin) para que un respaldo incompleto no rompa el sistema
+function normalizarDB(obj) {
+    const base = DB_BASE();
+    const o = (obj && typeof obj === "object" && !Array.isArray(obj)) ? obj : {};
+    const r = Object.assign({}, o);
+    Object.keys(base).forEach(k => {
+        if (k === "pines") { if (!r.pines || typeof r.pines !== "object" || Array.isArray(r.pines)) r.pines = {}; }
+        else if (k === "formato") { r.formato = Object.assign({}, base.formato, (r.formato && typeof r.formato === "object") ? r.formato : {}); }
+        else if (!Array.isArray(r[k])) r[k] = base[k];
+    });
+    if (!r.usuarios.length) r.usuarios = base.usuarios;
+    return r;
+}
+let DB;
+try { DB = normalizarDB(JSON.parse(localStorage.getItem("tic_sistema_completo") || "null")); } catch (e) { DB = DB_BASE(); }
+
+// Aviso visible cuando algo no se guarda (antes fallaba en silencio)
+function mostrarAvisoSistema(msg, tipo = "memoria") {
+    const idAviso = "aviso-" + tipo;
+    let b = document.getElementById(idAviso);
+    if (!b) {
+        b = document.createElement("div"); b.id = idAviso;
+        b.style.cssText = "position:fixed; bottom:" + (tipo === "sync" ? "12px" : "72px") + "; right:12px; max-width:340px; background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:bold; z-index:500; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer;";
+        b.title = "Clic para ocultar"; b.onclick = () => b.remove();
+        document.body.appendChild(b);
+    }
+    b.textContent = msg;
+}
 
 let _syncTimer = null;
 
@@ -563,11 +593,19 @@ async function sincronizarDBConSupabase() {
         .upsert(payload, { onConflict: "id" });
     if (error) {
         console.warn("Error sincronizando DB con Supabase:", error.message);
+        mostrarAvisoSistema("⚠ No se pudo sincronizar con la nube: " + error.message + ". Sus datos siguen en este equipo; reintente más tarde.", "sync");
+    } else {
+        document.getElementById("aviso-sync")?.remove();
     }
 }
 
 const guardarDB = () => {
-    localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+    try {
+        localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+    } catch (e) {
+        // Almacenamiento del navegador lleno: se sigue guardando en la nube para no perder datos
+        mostrarAvisoSistema("⚠ La memoria de este navegador está llena. Los datos se guardan solo en la nube. Evite subir fotos muy pesadas.");
+    }
     clearTimeout(_syncTimer);
     _syncTimer = setTimeout(() => {
         sincronizarDBConSupabase();
@@ -587,19 +625,11 @@ async function cargarDBDesdeSupabase() {
     const tieneDatos = nube && typeof nube === "object" && Object.keys(nube).length > 0;
     if (!tieneDatos) return false;
 
-    DB = Object.assign({
-        formato: { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" },
-        usuarios: [{ usuario: "admin", contrasena: "transtundayme2026", rol: "ADMINISTRADOR" }],
-        equipos: [], software: [], mantenimientos: [], solicitudes_mant: [],
-        suministros: [], egresos: [], correos: [], inspecciones: [],
-        accesos: [], camaras: [], pines: {}
-    }, nube);
-    if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
-    if (!DB.solicitudes_mant) DB.solicitudes_mant = [];
-    if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) {
-        localStorage.setItem("tic_logo", DB.formato.logo);
-    }
-    localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+    DB = normalizarDB(nube);
+    try {
+        if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", DB.formato.logo);
+        localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
+    } catch (e) { mostrarAvisoSistema("⚠ La memoria de este navegador está llena; se trabaja con los datos de la nube."); }
     return true;
 }
 
@@ -821,8 +851,8 @@ async function renderSolicitudesPendientes() {
     pendientes.forEach(s => {
         const div = document.createElement("div");
         div.className = "sol-item";
-        div.innerHTML = `<div><b>Código:</b> ${s.codigo} | <b>Responsable:</b> ${s.responsable} (${s.fecha})<br><b>Razón:</b> ${s.razon}</div>
-            <button class="btn" style="background:#059669;" onclick="aceptarSolicitud(${s.id})">✅ Aceptar y Completar</button>`;
+        div.innerHTML = `<div><b>Código:</b> ${esc(s.codigo)} | <b>Responsable:</b> ${esc(s.responsable)} (${esc(s.fecha)})<br><b>Razón:</b> ${esc(s.razon)}</div>
+            <button class="btn" style="background:#059669;" onclick="aceptarSolicitud(${Number(s.id) || 0})">✅ Aceptar y Completar</button>`;
         cont.appendChild(div);
     });
 }
@@ -884,7 +914,7 @@ function crearUsuario() {
 }
 
 // ==================== HEADER, RESPALDO Y NAVEGACIÓN ====================
-function actualizarHeader() { document.getElementById("meta-display").innerHTML = `CÓDIGO: ${DB.formato.codigo}<br>SGCS: ${DB.formato.sgcs}<br>REVISIÓN: ${DB.formato.revision}<br>FECHA: ${DB.formato.fecha}`; }
+function actualizarHeader() { document.getElementById("meta-display").innerHTML = `CÓDIGO: ${esc(DB.formato.codigo)}<br>SGCS: ${esc(DB.formato.sgcs)}<br>REVISIÓN: ${esc(DB.formato.revision)}<br>FECHA: ${esc(DB.formato.fecha)}`; }
 function abrirModalEncabezado() {
     if (userActivo.rol !== "ADMINISTRADOR") return alert("Solo administrador.");
     ["codigo","sgcs","revision","fecha"].forEach(k => document.getElementById("enc-"+k).value = DB.formato[k]);
@@ -895,9 +925,9 @@ function cargarLogo(e) {
     const f = e.target.files[0];
     if (!f) return;
     const r = new FileReader();
-    r.onload = ev => {
-        const imgData = ev.target.result;
-        localStorage.setItem("tic_logo", imgData);
+    r.onload = async ev => {
+        const imgData = await comprimirImagen(ev.target.result, 500, 0.9);
+        try { localStorage.setItem("tic_logo", imgData); } catch (err) { mostrarAvisoSistema("⚠ No se pudo guardar el logo en este navegador (memoria llena)."); }
         if (!DB.formato) DB.formato = { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" };
         DB.formato.logo = imgData;
         guardarDB();
@@ -907,7 +937,22 @@ function cargarLogo(e) {
     r.readAsDataURL(f);
 }
 function cargarLogoGuardado() { const d = localStorage.getItem("tic_logo"); if (d) { document.getElementById("logo-img").src = d; document.getElementById("logo-img").classList.remove("hidden"); document.getElementById("logo-placeholder").classList.add("hidden"); } }
-function leerFoto(e, k) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => fotosTemp[k] = ev.target.result; r.readAsDataURL(f); }
+// Reduce la imagen (máx. 900 px, JPEG) para que no llene la memoria del navegador ni la base de datos
+function comprimirImagen(dataUrl, maxLado = 900, calidad = 0.75) {
+    return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+            const esc2 = Math.min(1, maxLado / Math.max(img.width, img.height));
+            const c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(img.width * esc2)); c.height = Math.max(1, Math.round(img.height * esc2));
+            const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+            try { resolve(c.toDataURL("image/jpeg", calidad)); } catch (e) { resolve(dataUrl); }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+    });
+}
+function leerFoto(e, k) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async ev => { fotosTemp[k] = await comprimirImagen(ev.target.result, 900, 0.75); }; r.readAsDataURL(f); }
 function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
 function volverMenu() { document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); }
 function abrirModulo(mod) {
@@ -926,12 +971,12 @@ function abrirModulo(mod) {
 }
 function poblarSelectsEquipos() {
     const activos = DB.equipos.filter(x => x.estado !== "BAJA");
-    document.getElementById("sw-equipo").innerHTML = activos.length ? activos.map(e => `<option value="${e.numero_equipo}">${e.numero_equipo} | ${e.detalle} (${e.codigo_generado})</option>`).join("") : `<option value="">SIN EQUIPOS</option>`;
-    document.getElementById("lista-equipos-mt").innerHTML = activos.map(e => `<option value="${e.codigo_generado}">${e.numero_equipo} - ${e.detalle}</option>`).join("");
-    document.getElementById("insp-equipo").innerHTML = activos.length ? activos.map(e => `<option value="${e.codigo_generado}">${e.codigo_generado}</option>`).join("") : `<option value="">SIN EQUIPOS</option>`;
-    document.getElementById("acc-eq").innerHTML = `<option value="N/A">NO APLICA / SIN EQUIPO</option>` + activos.map(e => `<option value="${e.numero_equipo}">${e.numero_equipo} | ${e.detalle}</option>`).join("");
+    document.getElementById("sw-equipo").innerHTML = activos.length ? activos.map(e => `<option value="${esc(e.numero_equipo)}">${esc(e.numero_equipo)} | ${esc(e.detalle)} (${esc(e.codigo_generado)})</option>`).join("") : `<option value="">SIN EQUIPOS</option>`;
+    document.getElementById("lista-equipos-mt").innerHTML = activos.map(e => `<option value="${esc(e.codigo_generado)}">${esc(e.numero_equipo)} - ${esc(e.detalle)}</option>`).join("");
+    document.getElementById("insp-equipo").innerHTML = activos.length ? activos.map(e => `<option value="${esc(e.codigo_generado)}">${esc(e.codigo_generado)}</option>`).join("") : `<option value="">SIN EQUIPOS</option>`;
+    document.getElementById("acc-eq").innerHTML = `<option value="N/A">NO APLICA / SIN EQUIPO</option>` + activos.map(e => `<option value="${esc(e.numero_equipo)}">${esc(e.numero_equipo)} | ${esc(e.detalle)}</option>`).join("");
     const sums = DB.suministros.filter(s => s.stock > 0);
-    document.getElementById("mt-suministro").innerHTML = `<option value="">-- Ninguno --</option>` + sums.map(s => `<option value="${s.nombre}">${s.nombre} (Stock: ${s.stock})</option>`).join("");
+    document.getElementById("mt-suministro").innerHTML = `<option value="">-- Ninguno --</option>` + sums.map(s => `<option value="${esc(s.nombre)}">${esc(s.nombre)} (Stock: ${esc(s.stock)})</option>`).join("");
 }
 function exportarRespaldoJSON() {
     const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
@@ -948,7 +993,12 @@ function importarRespaldoJSON(e) {
                 if (parsed.archivos_visuales.plano_cctv) localStorage.setItem("tic_plano_cctv", parsed.archivos_visuales.plano_cctv);
                 delete parsed.archivos_visuales;
             }
-            DB = parsed;
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !["equipos","software","mantenimientos","usuarios","correos","accesos"].some(k => Array.isArray(parsed[k]))) {
+                return alert("Archivo inválido: no parece un respaldo del sistema TIC.");
+            }
+            const conteo = k => Array.isArray(parsed[k]) ? parsed[k].length : 0;
+            if (!confirm(`Se reemplazarán TODOS los datos actuales por el respaldo (${conteo("equipos")} equipos, ${conteo("mantenimientos")} mantenimientos, ${conteo("correos")} correos). ¿Continuar?`)) return;
+            DB = normalizarDB(parsed);
             guardarDB();
             alert("Respaldo restaurado con éxito.");
             location.reload();
@@ -1010,7 +1060,7 @@ function renderEquipos() {
     DB.equipos.filter(x => (f==="BAJA"?x.estado==="BAJA":x.estado!=="BAJA") && (!q || JSON.stringify(x).toUpperCase().includes(q))).forEach((eq, i) => {
         const tr = document.createElement("tr"); if (eq.id===sel.eq) tr.classList.add("selected");
         tr.onclick = () => { sel.eq = eq.id; renderEquipos(); mostrarQREquipoGenerado(eq); };
-        tr.innerHTML = `<td>${i+1}</td><td>${eq.fecha_factura}</td><td>${eq.fecha_entrega}</td><td>${eq.detalle}</td><td>${eq.marca}</td><td>${eq.modelo}</td><td>${eq.color}</td><td>${eq.estado}</td><td>${[eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / ")}</td><td>${[eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(" / ")}</td><td>${eq.serie}</td><td>${eq.numero_equipo}</td><td><b>${eq.codigo_generado}</b></td>`;
+        tr.innerHTML = `<td>${i+1}</td><td>${esc(eq.fecha_factura)}</td><td>${esc(eq.fecha_entrega)}</td><td>${esc(eq.detalle)}</td><td>${esc(eq.marca)}</td><td>${esc(eq.modelo)}</td><td>${esc(eq.color)}</td><td>${esc(eq.estado)}</td><td>${esc([eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / "))}</td><td>${esc([eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(" / "))}</td><td>${esc(eq.serie)}</td><td>${esc(eq.numero_equipo)}</td><td><b>${esc(eq.codigo_generado)}</b></td>`;
         tb.appendChild(tr);
     });
 }
@@ -1264,7 +1314,7 @@ function renderSoftware() {
         const tr = document.createElement("tr"); if (s.id===sel.sw) tr.classList.add("selected");
         if (s.f_venc && s.f_venc.includes("/")) { const [d,m,a]=s.f_venc.split("/"); if ((new Date(a,m-1,d)-hoy)/86400000 <= 5) tr.classList.add("alerta-roja"); }
         tr.onclick = () => { sel.sw = s.id; renderSoftware(); };
-        tr.innerHTML = `<td>${String(s.id).slice(-4)}</td><td>${s.equipo}</td><td>${s.nombre}</td><td>${s.version}</td><td>${s.tipo}</td><td>${s.clave}</td><td>${s.f_venc}</td><td>${s.estado}</td>`;
+        tr.innerHTML = `<td>${esc(String(s.id).slice(-4))}</td><td>${esc(s.equipo)}</td><td>${esc(s.nombre)}</td><td>${esc(s.version)}</td><td>${esc(s.tipo)}</td><td>${esc(s.clave)}</td><td>${esc(s.f_venc)}</td><td>${esc(s.estado)}</td>`;
         tb.appendChild(tr);
     });
 }
@@ -1322,7 +1372,7 @@ function renderMantenimiento() {
     DB.mantenimientos.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(m => {
         const tr = document.createElement("tr"); if (m.id===sel.mt) tr.classList.add("selected");
         tr.onclick = () => { sel.mt = m.id; renderMantenimiento(); };
-        tr.innerHTML = `<td>${String(m.id).slice(-4)}</td><td>${m.fecha}</td><td>${m.apartado}</td><td><b>${m.codigo}</b></td><td>${m.tipo}</td><td style="text-align:left;">${m.razon} — ${m.desc}</td>`;
+        tr.innerHTML = `<td>${esc(String(m.id).slice(-4))}</td><td>${esc(m.fecha)}</td><td>${esc(m.apartado)}</td><td><b>${esc(m.codigo)}</b></td><td>${esc(m.tipo)}</td><td style="text-align:left;">${esc(m.razon)} — ${esc(m.desc)}</td>`;
         tb.appendChild(tr);
     });
 }
@@ -1506,7 +1556,7 @@ function renderSuministros() {
         const tr = document.createElement("tr"); if (s.id===sel.sum) tr.classList.add("selected");
         if (s.stock <= 1) tr.classList.add("alerta-roja");
         tr.onclick = () => { sel.sum = s.id; renderSuministros(); };
-        tr.innerHTML = `<td>${String(s.id).slice(-4)}</td><td style="text-align:left;">${s.nombre}</td><td>${s.cat}</td><td><b>${s.stock}</b></td><td>${s.ubicacion}</td><td>${s.fecha}</td>`;
+        tr.innerHTML = `<td>${esc(String(s.id).slice(-4))}</td><td style="text-align:left;">${esc(s.nombre)}</td><td>${esc(s.cat)}</td><td><b>${esc(s.stock)}</b></td><td>${esc(s.ubicacion)}</td><td>${esc(s.fecha)}</td>`;
         tb.appendChild(tr);
     });
 }
@@ -1557,7 +1607,7 @@ function renderCorreos() {
     DB.correos.filter(x => (f==="TODOS"||x.estado===f) && (!q||JSON.stringify(x).toUpperCase().includes(q))).forEach(c => {
         const tr = document.createElement("tr"); if (c.id===sel.cr) tr.classList.add("selected"); if (c.estado==="DESVINCULADO") tr.classList.add("fila-gris");
         tr.onclick = () => { sel.cr = c.id; renderCorreos(); };
-        tr.innerHTML = `<td>${String(c.id).slice(-4)}</td><td>${c.f_sol}</td><td>${[c.u1,c.u2].filter(Boolean).join(" / ")}</td><td>${[c.c1,c.c2].filter(Boolean).join(" / ")}</td><td>${[c.ca1,c.ca2].filter(Boolean).join(" / ")}</td><td>${c.correo}</td><td>${c.clave}</td><td>${c.f_act}</td><td>${c.estado}</td>`;
+        tr.innerHTML = `<td>${esc(String(c.id).slice(-4))}</td><td>${esc(c.f_sol)}</td><td>${esc([c.u1,c.u2].filter(Boolean).join(" / "))}</td><td>${esc([c.c1,c.c2].filter(Boolean).join(" / "))}</td><td>${esc([c.ca1,c.ca2].filter(Boolean).join(" / "))}</td><td>${esc(c.correo)}</td><td>${esc(c.clave)}</td><td>${esc(c.f_act)}</td><td>${esc(c.estado)}</td>`;
         tb.appendChild(tr);
     });
 }
@@ -1652,7 +1702,7 @@ function renderInspecciones() {
         const c = i.items.filter(x=>x.est==="C").length, nc = i.items.filter(x=>x.est==="NC").length;
         const tr = document.createElement("tr"); if (i.id===sel.insp) tr.classList.add("selected");
         tr.onclick = () => { sel.insp = i.id; renderInspecciones(); };
-        tr.innerHTML = `<td>${String(i.id).slice(-4)}</td><td>${i.fecha}</td><td><b>${i.equipo}</b></td><td>${c} C</td><td>${nc} NC</td><td style="text-align:left;">${i.conclusiones}</td>`;
+        tr.innerHTML = `<td>${esc(String(i.id).slice(-4))}</td><td>${esc(i.fecha)}</td><td><b>${esc(i.equipo)}</b></td><td>${c} C</td><td>${nc} NC</td><td style="text-align:left;">${esc(i.conclusiones)}</td>`;
         tb.appendChild(tr);
     });
 }
@@ -1694,7 +1744,7 @@ function renderAccesos() {
         const tr = document.createElement("tr"); if (a.id===sel.acc) tr.classList.add("selected");
         if (a.crit==="CRÍTICA") tr.classList.add("alerta-roja"); else if (a.crit==="ALTA") tr.classList.add("alerta-naranja");
         tr.onclick = () => { sel.acc = a.id; renderAccesos(); };
-        tr.innerHTML = `<td>${String(a.id).slice(-4)}</td><td>${a.recurso}</td><td>${a.user}</td><td>${a.pass}</td><td><b>${a.crit}</b></td><td>${a.tipo}</td><td>${a.resp}</td><td>${a.eq}</td><td>${a.respEq}</td><td>${a.fecha}</td>`;
+        tr.innerHTML = `<td>${esc(String(a.id).slice(-4))}</td><td>${esc(a.recurso)}</td><td>${esc(a.user)}</td><td>${esc(a.pass)}</td><td><b>${esc(a.crit)}</b></td><td>${esc(a.tipo)}</td><td>${esc(a.resp)}</td><td>${esc(a.eq)}</td><td>${esc(a.respEq)}</td><td>${esc(a.fecha)}</td>`;
         tb.appendChild(tr);
     });
 }
@@ -1715,18 +1765,19 @@ function renderCamaras() {
     DB.camaras.forEach(c => {
         const tr = document.createElement("tr"); if (c.num===sel.cam) tr.classList.add("selected");
         tr.onclick = () => { sel.cam = c.num; renderCamaras(); };
-        tr.innerHTML = `<td><b>${c.num}</b></td><td>${c.mod}</td><td>${c.estado}</td>`;
+        tr.innerHTML = `<td><b>${esc(c.num)}</b></td><td>${esc(c.mod)}</td><td>${esc(c.estado)}</td>`;
         tb.appendChild(tr);
     });
 }
 function quitarPinCamara() { if(!sel.cam) return alert("Seleccione una cámara."); delete DB.pines[sel.cam]; guardarDB(); redibujarMapaCCTV(); }
 function eliminarCamara() { if(!sel.cam) return alert("Seleccione una cámara."); if(confirm(`¿Eliminar ${sel.cam}?`)) { DB.camaras=DB.camaras.filter(c=>c.num!==sel.cam); delete DB.pines[sel.cam]; guardarDB(); renderCamaras(); redibujarMapaCCTV(); } }
-function cargarPlanoCCTV(e) { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ev => { localStorage.setItem("tic_plano_cctv", ev.target.result); redibujarMapaCCTV(); }; r.readAsDataURL(f); }
+function cargarPlanoCCTV(e) { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = async ev => { const img = await comprimirImagen(ev.target.result, 1400, 0.8); try { localStorage.setItem("tic_plano_cctv", img); } catch (err) { return alert("No se pudo guardar el plano: la memoria del navegador está llena. Use una imagen más pequeña."); } redibujarMapaCCTV(); }; r.readAsDataURL(f); }
 function redibujarMapaCCTV() {
     const cv = document.getElementById("canvas-cctv"), ctx = cv.getContext("2d"), plano = localStorage.getItem("tic_plano_cctv");
     ctx.clearRect(0,0,cv.width,cv.height);
     const dibujarPines = () => {
         Object.entries(DB.pines).forEach(([num, pos]) => {
+            if (!pos || !isFinite(pos.x) || !isFinite(pos.y)) return;
             ctx.beginPath(); ctx.arc(pos.x, pos.y, 9, 0, Math.PI*2); ctx.fillStyle = "#1e40af"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
             ctx.fillStyle = "#111827"; ctx.font = "bold 11px Arial"; ctx.fillText(num, pos.x + 12, pos.y + 4);
         });
