@@ -573,6 +573,8 @@ try { DB = normalizarDB(JSON.parse(localStorage.getItem("tic_sistema_completo") 
 
 // Aviso visible cuando algo no se guarda (antes fallaba en silencio)
 function mostrarAvisoSistema(msg, tipo = "memoria") {
+    // Quien abre el QR (usuario final) no necesita ver avisos técnicos de memoria
+    if (tipo === "memoria" && new URLSearchParams(window.location.search).get("solicitud") === "1") return;
     const idAviso = "aviso-" + tipo;
     let b = document.getElementById(idAviso);
     if (!b) {
@@ -631,8 +633,10 @@ async function cargarDBDesdeSupabase() {
     if (!tieneDatos) return false;
 
     DB = normalizarDB(nube);
+    try { if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", DB.formato.logo); } catch (e) {}
+    // En el modo QR (usuario final) no se copia toda la base al navegador
+    if (new URLSearchParams(window.location.search).get("solicitud") === "1") return true;
     try {
-        if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", DB.formato.logo);
         localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
     } catch (e) { mostrarAvisoSistema("⚠ La memoria de este navegador está llena; se trabaja con los datos de la nube."); }
     return true;
@@ -737,9 +741,10 @@ function sincronizarResponsableSeleccionado() {
 function cargarLogoSolicitudUsuario() {
     const imgSol = document.getElementById("sol-logo-img");
     if (!imgSol) return;
-    const logoData = localStorage.getItem("tic_logo") || (DB && DB.formato && DB.formato.logo) || "";
+    let logoLocal = "";
+    try { logoLocal = localStorage.getItem("tic_logo") || ""; } catch (e) {}
+    const logoData = logoLocal || (DB && DB.formato && DB.formato.logo) || "";
     if (logoData) {
-        if (!localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", logoData);
         imgSol.src = logoData;
         imgSol.classList.remove("hidden");
         imgSol.onerror = function () {
@@ -918,6 +923,11 @@ async function iniciarSesion() {
     document.getElementById("vista-app").classList.remove("hidden");
     document.getElementById("btn-usuarios").textContent = f.rol === "ADMINISTRADOR" ? "⚙️ Usuarios" : "🔒 Mi Cuenta";
     actualizarHeader(); cargarLogoGuardado(); construirFormularioMUTA();
+    // Si el logo solo existe en este equipo, se sube a la nube para que salga en el formulario del QR
+    try {
+        const lg = localStorage.getItem("tic_logo");
+        if (lg && DB.formato && !DB.formato.logo) { DB.formato.logo = lg; guardarDB(); }
+    } catch (e) {}
 }
 function cerrarSesion() { userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
 function abrirModalUsuarios() {
