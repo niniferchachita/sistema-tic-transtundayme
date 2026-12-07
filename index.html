@@ -84,6 +84,11 @@
         <label>Código del Equipo *</label>
         <input type="text" id="sol-codigo" required placeholder="Ej: IT_MONTT0001LOG-1234 o TT0001">
 
+        <div id="sol-equipo-box" class="hidden">
+            <label>Equipo</label>
+            <input type="text" id="sol-equipo" readonly placeholder="Nombre del equipo">
+        </div>
+
         <label>Responsable del Equipo *</label>
         <input type="text" id="sol-responsable" required placeholder="Nombre y apellido del responsable">
         <select id="sol-responsable-select" class="hidden" style="margin-top:6px; border-color:#1e40af; font-weight:bold;" onchange="sincronizarResponsableSeleccionado()">
@@ -643,6 +648,7 @@ function construirLinkQREquipo(eq) {
     const params = new URLSearchParams({
         solicitud: "1",
         codigo: eq.codigo_generado || "",
+        equipo: eq.detalle || "",
         responsable: resp
     });
     return `${base}?${params.toString()}`;
@@ -748,6 +754,21 @@ function cargarLogoSolicitudUsuario() {
     }
 }
 
+// Muestra el nombre del equipo en el formulario público (viene en el QR; los QR antiguos lo buscan por el código)
+function mostrarNombreEquipoSolicitud(nombre) {
+    const inp = document.getElementById("sol-equipo"), box = document.getElementById("sol-equipo-box");
+    if (!inp || !box) return;
+    const n = String(nombre || "").trim().toUpperCase();
+    if (!n) return;
+    inp.value = n; bloquearCampoSoloLectura(inp); box.classList.remove("hidden");
+}
+function buscarNombreEquipoPorCodigo(codigo) {
+    const c = String(codigo || "").trim().toUpperCase();
+    if (!c) return "";
+    const eq = (DB.equipos || []).find(e => String(e.codigo_generado || "").toUpperCase() === c || String(e.numero_equipo || "").toUpperCase() === c);
+    return eq ? eq.detalle : "";
+}
+
 function aplicarModoQRUsuario() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("solicitud") !== "1" && window.location.hash !== "#solicitud") return false;
@@ -766,6 +787,7 @@ function aplicarModoQRUsuario() {
 
     if (codParam) inpCod.value = codParam;
     if (respParam) inpResp.value = respParam;
+    mostrarNombreEquipoSolicitud(params.get("equipo") || "");
 
     bloquearCampoSoloLectura(inpCod);
     bloquearCampoSoloLectura(inpResp);
@@ -784,6 +806,7 @@ window.addEventListener("DOMContentLoaded", () => {
     cargarDBDesdeSupabase().then(() => {
         if (esModoQR) {
             cargarLogoSolicitudUsuario();
+            if (!document.getElementById("sol-equipo").value) mostrarNombreEquipoSolicitud(buscarNombreEquipoPorCodigo(document.getElementById("sol-codigo").value));
         }
     }).catch(() => {});
 });
@@ -821,7 +844,8 @@ async function enviarSolicitudUsuario(e) {
 
     document.getElementById("sol-razon").value = "";
     if (selResp) selResp.value = "";
-    okBox.textContent = `✅ Solicitud enviada correctamente a nombre de ${responsable}.`;
+    const nomEq = document.getElementById("sol-equipo")?.value || "";
+    okBox.textContent = `✅ Solicitud enviada correctamente${nomEq ? " para el equipo " + nomEq : ""} a nombre de ${responsable}.`;
     okBox.classList.remove("hidden");
 }
 
@@ -851,7 +875,8 @@ async function renderSolicitudesPendientes() {
     pendientes.forEach(s => {
         const div = document.createElement("div");
         div.className = "sol-item";
-        div.innerHTML = `<div><b>Código:</b> ${esc(s.codigo)} | <b>Responsable:</b> ${esc(s.responsable)} (${esc(s.fecha)})<br><b>Razón:</b> ${esc(s.razon)}</div>
+        const nomEq = buscarNombreEquipoPorCodigo(s.codigo);
+        div.innerHTML = `<div>${nomEq ? `<b>Equipo:</b> ${esc(nomEq)} | ` : ""}<b>Código:</b> ${esc(s.codigo)} | <b>Responsable:</b> ${esc(s.responsable)} (${esc(s.fecha)})<br><b>Razón:</b> ${esc(s.razon)}</div>
             <button class="btn" style="background:#059669;" onclick="aceptarSolicitud(${Number(s.id) || 0})">✅ Aceptar y Completar</button>`;
         cont.appendChild(div);
     });
