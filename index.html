@@ -128,6 +128,7 @@
                 <button class="btn" style="background:#0284c7; padding:5px 9px;" onclick="document.getElementById('input-respaldo').click()" title="Restaurar copia">📂 Restaurar</button>
                 <input type="file" id="input-respaldo" accept=".json" class="hidden" onchange="importarRespaldoJSON(event)">
                 <button id="btn-usuarios" class="btn" style="background:#4b5563; padding:5px 9px;" onclick="abrirModalUsuarios()">⚙️ Usuarios</button>
+                <button class="btn" style="background:#dc2626; padding:5px 9px;" onclick="cerrarSesion()" title="Cerrar sesión">🚪 Cerrar sesión</button>
             </div>
             <div id="meta-display" class="meta-box" ondblclick="abrirModalEncabezado()" title="Doble clic para editar (Solo Admin)"></div>
         </div>
@@ -814,6 +815,16 @@ function aplicarModoQRUsuario() {
 
 window.addEventListener("DOMContentLoaded", () => {
     const esModoQR = aplicarModoQRUsuario();
+    // Mantener la sesión iniciada (7 días) mientras el usuario no pulse "Cerrar sesión"
+    if (!esModoQR) {
+        try {
+            const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null");
+            if (ses && ses.exp > Date.now()) {
+                const f = (DB.usuarios || []).find(x => x.usuario === ses.u);
+                if (f) entrarAlSistema(f);
+            } else if (ses) localStorage.removeItem("tic_sesion");
+        } catch (e) {}
+    }
     cargarDBDesdeSupabase().then(() => {
         if (esModoQR) {
             cargarLogoSolicitudUsuario();
@@ -925,6 +936,10 @@ async function iniciarSesion() {
     const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
     if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }
     document.getElementById("login-error").classList.add("hidden");
+    try { localStorage.setItem("tic_sesion", JSON.stringify({ u: f.usuario, exp: Date.now() + 7 * 24 * 3600 * 1000 })); } catch (e) {}
+    entrarAlSistema(f);
+}
+function entrarAlSistema(f) {
     userActivo = f;
     document.getElementById("vista-login").classList.add("hidden");
     document.getElementById("vista-app").classList.remove("hidden");
@@ -936,7 +951,7 @@ async function iniciarSesion() {
         if (lg && DB.formato && !DB.formato.logo) { DB.formato.logo = lg; guardarDB(); }
     } catch (e) {}
 }
-function cerrarSesion() { userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
+function cerrarSesion() { try { localStorage.removeItem("tic_sesion"); } catch (e) {} userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
 function abrirModalUsuarios() {
     document.getElementById("lbl-user-activo").textContent = `Usuario: ${userActivo.usuario} (${userActivo.rol})`;
     document.getElementById("seccion-crear-usuario").classList.toggle("hidden", userActivo.rol !== "ADMINISTRADOR");
