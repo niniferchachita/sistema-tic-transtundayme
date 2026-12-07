@@ -793,6 +793,12 @@ function aplicarModoQRUsuario() {
     if (codParam) inpCod.value = codParam;
     if (respParam) inpResp.value = respParam;
     mostrarNombreEquipoSolicitud(params.get("equipo") || "");
+    // QR antiguo (sin nombre): se muestra el campo de inmediato mientras se consulta la nube
+    if (codParam && !params.get("equipo")) {
+        const ie = document.getElementById("sol-equipo");
+        ie.placeholder = "⏳ Buscando equipo..."; ie.readOnly = true;
+        document.getElementById("sol-equipo-box").classList.remove("hidden");
+    }
 
     bloquearCampoSoloLectura(inpCod);
     bloquearCampoSoloLectura(inpResp);
@@ -812,8 +818,9 @@ window.addEventListener("DOMContentLoaded", () => {
         if (esModoQR) {
             cargarLogoSolicitudUsuario();
             if (!document.getElementById("sol-equipo").value) mostrarNombreEquipoSolicitud(buscarNombreEquipoPorCodigo(document.getElementById("sol-codigo").value));
+            if (!document.getElementById("sol-equipo").value) document.getElementById("sol-equipo-box").classList.add("hidden");
         }
-    }).catch(() => {});
+    }).catch(() => { if (esModoQR && !document.getElementById("sol-equipo").value) document.getElementById("sol-equipo-box").classList.add("hidden"); });
 });
 
 // ==================== SOLICITUDES DE USUARIOS ====================
