@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TRANSTUNDAYME S.A. - Sistema Integral de Infraestructura TIC</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" href="img/app_icono_192.png">
+    <link rel="apple-touch-icon" href="img/app_icono_192.png">
+    <meta name="theme-color" content="#111827">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -66,6 +70,35 @@
         .qr-equipo-box { margin-top: 10px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; text-align: center; }
         .qr-equipo-box > div:first-child { display: inline-block; }
 
+        /* SELECTOR DE ÁREA Y ÁREA DE SALUD TT */
+        .area-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .area-btn { border: 2px solid #cbd5e1; background: #f8fafc; border-radius: 10px; padding: 12px 6px; cursor: pointer; font-weight: bold; font-size: 12.5px; color: #1e293b; text-align: center; line-height: 1.3; }
+        .area-btn .ico { font-size: 26px; display: block; margin-bottom: 4px; }
+        .area-btn.sel-sis { border-color: #1e40af; background: #dbeafe; color: #1e3a8a; }
+        .area-btn.sel-sal { border-color: #b91c1c; background: #fee2e2; color: #7f1d1d; }
+        #vista-salud { max-width: 1150px; margin: 0 auto; }
+        .salud-head { display: flex; align-items: center; gap: 14px; background: #fff; border: 2px solid #111827; border-top: 5px solid #dc2626; padding: 8px 16px; margin-bottom: 12px; flex-wrap: wrap; }
+        .salud-head img { height: 58px; }
+        .salud-head h1 { flex: 1; margin: 0; font-size: 18px; text-align: center; }
+        .salud-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+        .salud-tab { border: 1px solid #cbd5e1; background: #fff; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 12.5px; }
+        .salud-tab.activo { background: #111827; color: #fff; border-color: #111827; }
+        .salud-panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px; }
+        .salud-panel h3 { margin: 0 0 4px; font-size: 14px; color: #b91c1c; }
+        .sal-ayuda { font-size: 11.5px; color: #475569; margin: 0 0 10px; }
+        .sal-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 10px; }
+        .sal-subir { display: inline-flex; align-items: center; gap: 6px; background: #1e40af; color: #fff; padding: 9px 14px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; }
+        .sal-grupo { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; margin-top: 10px; background: #f8fafc; }
+        .sal-grupo-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; margin-bottom: 6px; }
+        .sal-grupo-top input[type=date] { width: auto; padding: 3px 5px; }
+        .sal-grupo tbody tr { cursor: default; }
+        .sal-vacio { color: #94a3b8; font-size: 12px; text-align: center; padding: 18px; }
+        .sal-mini { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+        .sal-mini img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1; }
+        .sal-acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
+        .sal-acciones .btn { font-size: 12.5px; padding: 9px 14px; }
+        .sal-privado { font-size: 11px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 6px 9px; border-radius: 6px; margin-bottom: 10px; }
+
         @media (max-width: 900px) { .grid-menu { grid-template-columns: repeat(2, 1fr); } .layout-modulo { flex-direction: column; } .panel-form { width: 100%; max-height: none; } }
     </style>
 </head>
@@ -107,9 +140,77 @@
     <div class="login-card">
         <h2>CONTROL DE ACCESO</h2>
         <div id="login-error" class="error-box hidden"></div>
+        <label style="margin-top:0; margin-bottom:5px;">¿A qué área desea ingresar?</label>
+        <div class="area-opciones">
+            <button type="button" id="area-btn-sistemas" class="area-btn sel-sis" onclick="elegirArea('sistemas')"><span class="ico">💻</span>Área de<br>Sistemas</button>
+            <button type="button" id="area-btn-salud" class="area-btn" onclick="elegirArea('salud')"><span class="ico">🩺</span>Área de<br>Salud TT</button>
+        </div>
         <label>Usuario:</label><input type="text" id="login-user" value="admin">
         <label>Contraseña:</label><input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter') iniciarSesion()">
         <button class="btn btn-full" style="background:#1e40af; margin-top:16px; padding:10px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
+    </div>
+</div>
+
+<!-- ==================== ÁREA DE SALUD TT ==================== -->
+<div id="vista-salud" class="hidden">
+    <div class="salud-head">
+        <img src="img/logo_tt.png" alt="TRANSTUNDAYME S.A.">
+        <h1>ÁREA DE SALUD TT<br><span style="font-size:12px; color:#64748b;">Pruebas de alcohol y drogas</span></h1>
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
+            <div style="font-size:11px; font-weight:bold;" id="salud-usuario"></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                <button class="btn btn-instalar-app hidden" style="background:#047857;" onclick="instalarApp()">⬇️ Instalar app</button>
+                <button class="btn" style="background:#1e40af;" onclick="cambiarArea('sistemas')">💻 Ir a Sistemas</button>
+                <button class="btn" style="background:#dc2626;" onclick="cerrarSesion()">🚪 Cerrar sesión</button>
+            </div>
+        </div>
+    </div>
+    <div class="sal-privado">🔒 Los Excel y las fotos se procesan solo en esta computadora: no se guardan en internet.</div>
+    <div class="salud-tabs">
+        <button class="salud-tab activo" data-tab="aut" onclick="saludMostrar('aut')">📝 Autorizaciones y reporte a contabilidad</button>
+        <button class="salud-tab" data-tab="fot" onclick="saludMostrar('fot')">📷 Registro fotográfico</button>
+    </div>
+
+    <div id="salud-aut" class="salud-panel">
+        <h3>1. Subir los Excel (conductores o personal interno)</h3>
+        <p class="sal-ayuda">Sube uno o varios Excel. <b>Conductores</b> (GRUPO_DE_CARGA_ECSA…): se toma el conductor, su cédula, el propietario, la placa y el N° de cabezal; la fecha sale de la "FECHA DE SALIDA". <b>Personal interno</b> (FORMATO_PRUEBAS_PERSONAL…): se toma el nombre, la cédula, la empresa y el cargo; <b>elige la fecha de la prueba</b> en el calendario. Las fechas se pueden cambiar.</p>
+        <label class="sal-subir">📤 Elegir Excel
+            <input type="file" accept=".xlsx,.xls" multiple class="hidden" onchange="saludLeerExcel(this.files); this.value='';">
+        </label>
+        <div id="sal-grupos"><p class="sal-vacio">Todavía no has subido ningún Excel.</p></div>
+        <div id="sal-acciones-aut" class="hidden">
+            <div class="sal-fila" style="margin-top:12px;">
+                <div><label>Lugar</label><input type="text" id="sal-lugar"></div>
+                <div><label>Cargo de los conductores</label><input type="text" id="sal-cargo"></div>
+                <div><label>Generar autorizaciones de</label><select id="sal-dia-aut" onchange="saludActualizarInfoDia()"></select><div id="sal-dia-info" style="font-size:11px; color:#b45309; margin-top:3px; font-weight:bold;"></div></div>
+            </div>
+            <div class="sal-acciones">
+                <b id="sal-total" style="font-size:12px; flex:1;"></b>
+                <button class="btn" style="background:#b91c1c;" onclick="saludGenerarAutorizaciones()">📝 Descargar autorizaciones (PDF)</button>
+                <button class="btn" style="background:#047857;" onclick="saludExcelContabilidad()">📊 Excel para contabilidad</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="salud-fot" class="salud-panel hidden">
+        <h3>2. Registro fotográfico</h3>
+        <p class="sal-ayuda">Sube todas las fotos de las pruebas. Se ordenan por el día en que se tomaron y se eligen 6 al azar por día. Cada día va en una hoja con su fecha en el encabezado.</p>
+        <div class="sal-fila">
+            <div style="grid-column: span 2;"><label>Descripción</label><input type="text" id="sal-desc"></div>
+            <div><label>Registrado por (nombre)</label><input type="text" id="sal-reg-nombre"></div>
+            <div><label>Cargo</label><input type="text" id="sal-reg-cargo"></div>
+        </div>
+        <label class="sal-subir">📤 Elegir fotos
+            <input type="file" accept="image/*,.heic" multiple class="hidden" onchange="saludLeerFotos(this.files); this.value='';">
+        </label>
+        <span id="sal-fotos-estado" style="font-size:12px; margin-left:8px;"></span>
+        <div id="sal-dias"><p class="sal-vacio">Todavía no has subido fotos.</p></div>
+        <div id="sal-acciones-fot" class="sal-acciones hidden">
+            <button class="btn" style="background:#7c3aed;" onclick="saludResortearTodo()">🎲 Sortear todos otra vez</button>
+            <button class="btn" style="background:#64748b;" onclick="saludLimpiarFotos()">🗑️ Quitar todas</button>
+            <span style="flex:1"></span>
+            <button id="sal-btn-fot" class="btn" style="background:#b91c1c;" onclick="saludGenerarFotografico()">📷 Descargar registro fotográfico (PDF)</button>
+        </div>
     </div>
 </div>
 
@@ -128,6 +229,8 @@
                 <button class="btn" style="background:#0284c7; padding:5px 9px;" onclick="document.getElementById('input-respaldo').click()" title="Restaurar copia">📂 Restaurar</button>
                 <input type="file" id="input-respaldo" accept=".json" class="hidden" onchange="importarRespaldoJSON(event)">
                 <button id="btn-usuarios" class="btn" style="background:#4b5563; padding:5px 9px;" onclick="abrirModalUsuarios()">⚙️ Usuarios</button>
+                <button class="btn btn-instalar-app hidden" style="background:#047857; padding:5px 9px;" onclick="instalarApp()" title="Instalar en el escritorio">⬇️ Instalar app</button>
+                <button class="btn" style="background:#b91c1c; padding:5px 9px;" onclick="cambiarArea('salud')" title="Ir al Área de Salud TT">🩺 Salud TT</button>
                 <button class="btn" style="background:#dc2626; padding:5px 9px;" onclick="cerrarSesion()" title="Cerrar sesión">🚪 Cerrar sesión</button>
             </div>
             <div id="meta-display" class="meta-box" ondblclick="abrirModalEncabezado()" title="Doble clic para editar (Solo Admin)"></div>
@@ -821,7 +924,7 @@ window.addEventListener("DOMContentLoaded", () => {
             const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null");
             if (ses && ses.exp > Date.now()) {
                 const f = (DB.usuarios || []).find(x => x.usuario === ses.u);
-                if (f) entrarAlSistema(f);
+                if (f) entrarAlSistema(f, ses.area || "sistemas");
             } else if (ses) localStorage.removeItem("tic_sesion");
         } catch (e) {}
     }
@@ -936,12 +1039,32 @@ async function iniciarSesion() {
     const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
     if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }
     document.getElementById("login-error").classList.add("hidden");
-    try { localStorage.setItem("tic_sesion", JSON.stringify({ u: f.usuario, exp: Date.now() + 7 * 24 * 3600 * 1000 })); } catch (e) {}
-    entrarAlSistema(f);
+    try { localStorage.setItem("tic_sesion", JSON.stringify({ u: f.usuario, area: areaElegida, exp: Date.now() + 7 * 24 * 3600 * 1000 })); } catch (e) {}
+    entrarAlSistema(f, areaElegida);
 }
-function entrarAlSistema(f) {
+// ===== Selección de área al ingresar (Sistemas / Salud TT) =====
+let areaElegida = "sistemas";
+function elegirArea(a) {
+    areaElegida = a;
+    document.getElementById("area-btn-sistemas").className = "area-btn" + (a === "sistemas" ? " sel-sis" : "");
+    document.getElementById("area-btn-salud").className = "area-btn" + (a === "salud" ? " sel-sal" : "");
+}
+function cambiarArea(a) {
+    areaElegida = a;
+    try { const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null"); if (ses) { ses.area = a; localStorage.setItem("tic_sesion", JSON.stringify(ses)); } } catch (e) {}
+    entrarAlSistema(userActivo, a);
+}
+function entrarAlSistema(f, area) {
     userActivo = f;
     document.getElementById("vista-login").classList.add("hidden");
+    if (area === "salud") {
+        document.getElementById("vista-app").classList.add("hidden");
+        document.getElementById("vista-salud").classList.remove("hidden");
+        document.getElementById("salud-usuario").textContent = `Usuario: ${f.usuario} (${f.rol})`;
+        saludIniciar();
+        return;
+    }
+    document.getElementById("vista-salud").classList.add("hidden");
     document.getElementById("vista-app").classList.remove("hidden");
     document.getElementById("btn-usuarios").textContent = f.rol === "ADMINISTRADOR" ? "⚙️ Usuarios" : "🔒 Mi Cuenta";
     actualizarHeader(); cargarLogoGuardado(); construirFormularioMUTA();
@@ -951,7 +1074,7 @@ function entrarAlSistema(f) {
         if (lg && DB.formato && !DB.formato.logo) { DB.formato.logo = lg; guardarDB(); }
     } catch (e) {}
 }
-function cerrarSesion() { try { localStorage.removeItem("tic_sesion"); } catch (e) {} userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
+function cerrarSesion() { try { localStorage.removeItem("tic_sesion"); } catch (e) {} userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-salud").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
 function abrirModalUsuarios() {
     document.getElementById("lbl-user-activo").textContent = `Usuario: ${userActivo.usuario} (${userActivo.rol})`;
     document.getElementById("seccion-crear-usuario").classList.toggle("hidden", userActivo.rol !== "ADMINISTRADOR");
@@ -1870,6 +1993,32 @@ function pdfCamaras() {
     doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, yPie, {align:"center"});
     doc.text("___________________________\nREVISADO Y APROBADO POR:\nGERENCIA GENERAL", 560, yPie, {align:"center"});
     doc.save("Reporte_CCTV_Transtundayme.pdf");
+}
+</script>
+<script src="salud.js?v=20261216k"></script>
+<script>
+// ===== Instalar como app de escritorio (PWA) =====
+let avisoInstalar = null;
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    avisoInstalar = e;
+    document.querySelectorAll('.btn-instalar-app').forEach(b => b.classList.remove('hidden'));
+});
+window.addEventListener('appinstalled', () => {
+    avisoInstalar = null;
+    document.querySelectorAll('.btn-instalar-app').forEach(b => b.classList.add('hidden'));
+});
+async function instalarApp() {
+    if (!avisoInstalar) {
+        alert('Para instalar: en Chrome o Edge abre el menú (⋮) y elige "Instalar Sistema TIC" o "Aplicaciones > Instalar este sitio como aplicación".');
+        return;
+    }
+    avisoInstalar.prompt();
+    await avisoInstalar.userChoice;
+    avisoInstalar = null;
 }
 </script>
 </body>
