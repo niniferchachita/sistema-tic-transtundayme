@@ -298,11 +298,13 @@
                     <button class="btn" style="background:#0284c7;" onclick="abrirEditarEquipo()">✏️ Editar</button>
                     <button class="btn" style="background:#dc2626;" onclick="darBajaEquipo()">🗑️ Dar de Baja</button>
                     <button class="btn" style="background:#2563eb;" onclick="pdfActaEquipo()">📄 Acta Entrega (PDF)</button>
-                    <button class="btn" style="background:#ea580c; margin-left:auto;" onclick="pdfEtiquetas()">🖼️ Etiquetas (4 Col)</button>
+                    <span id="etiq-sel-info" style="margin-left:auto; font-size:11px; font-weight:bold; color:#9a3412;"></span>
+                    <button class="btn" style="background:#64748b;" onclick="limpiarSeleccionEtiquetas()" title="Quitar todas las marcas">☐ Desmarcar</button>
+                    <button class="btn" style="background:#ea580c;" onclick="pdfEtiquetas()">🖼️ Etiquetas (4 Col)</button>
                     <button class="btn" style="background:#22c55e;" onclick="excelEquipos()">📊 Excel</button>
                 </div>
                 <table>
-                    <thead><tr><th>Item</th><th>F. Factura</th><th>F. Entrega</th><th>Detalle</th><th>Marca</th><th>Modelo</th><th>Color</th><th>Estado</th><th>Área(s)</th><th>Responsable(s)</th><th>Serie</th><th>N° Equipo</th><th>Código</th></tr></thead>
+                    <thead><tr><th title="Marcar para imprimir etiqueta"><input type="checkbox" id="etiq-todos" onclick="marcarTodasEtiquetas(this.checked)" title="Marcar todos los que se ven"></th><th>Item</th><th>F. Factura</th><th>F. Entrega</th><th>Detalle</th><th>Marca</th><th>Modelo</th><th>Color</th><th>Estado</th><th>Área(s)</th><th>Responsable(s)</th><th>Serie</th><th>N° Equipo</th><th>Código</th></tr></thead>
                     <tbody id="tbody-equipos"></tbody>
                 </table>
             </div>
@@ -1240,9 +1242,10 @@ function renderEquipos() {
     DB.equipos.filter(x => (f==="BAJA"?x.estado==="BAJA":x.estado!=="BAJA") && (!q || JSON.stringify(x).toUpperCase().includes(q))).forEach((eq, i) => {
         const tr = document.createElement("tr"); if (eq.id===sel.eq) tr.classList.add("selected");
         tr.onclick = () => { sel.eq = eq.id; renderEquipos(); mostrarQREquipoGenerado(eq); };
-        tr.innerHTML = `<td>${i+1}</td><td>${esc(eq.fecha_factura)}</td><td>${esc(eq.fecha_entrega)}</td><td>${esc(eq.detalle)}</td><td>${esc(eq.marca)}</td><td>${esc(eq.modelo)}</td><td>${esc(eq.color)}</td><td>${esc(eq.estado)}</td><td>${esc([eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / "))}</td><td>${esc([eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(" / "))}</td><td>${esc(eq.serie)}</td><td>${esc(eq.numero_equipo)}</td><td><b>${esc(eq.codigo_generado)}</b></td>`;
+        tr.innerHTML = `<td onclick="event.stopPropagation()"><input type="checkbox" data-id="${esc(String(eq.id))}" ${etiqSel.has(String(eq.id)) ? "checked" : ""} onchange="marcarEtiqueta(this.dataset.id, this.checked)"></td><td>${i+1}</td><td>${esc(eq.fecha_factura)}</td><td>${esc(eq.fecha_entrega)}</td><td>${esc(eq.detalle)}</td><td>${esc(eq.marca)}</td><td>${esc(eq.modelo)}</td><td>${esc(eq.color)}</td><td>${esc(eq.estado)}</td><td>${esc([eq.area,eq.area_2,eq.area_3].filter(Boolean).join(" / "))}</td><td>${esc([eq.responsable,eq.responsable_2,eq.responsable_3].filter(Boolean).join(" / "))}</td><td>${esc(eq.serie)}</td><td>${esc(eq.numero_equipo)}</td><td><b>${esc(eq.codigo_generado)}</b></td>`;
         tb.appendChild(tr);
     });
+    actualizarInfoEtiquetas();
 }
 function abrirEditarEquipo() {
     const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo.");
@@ -1453,8 +1456,29 @@ function pdfActaEquipo() {
     doc.save(`Acta_${eq.numero_equipo}.pdf`);
 }
 
+// ===== Selección de etiquetas a imprimir =====
+const etiqSel = new Set();
+function marcarEtiqueta(id, si) { id = String(id); if (si) etiqSel.add(id); else etiqSel.delete(id); actualizarInfoEtiquetas(); }
+function equiposVisibles() {
+    const q = document.getElementById("buscar-eq").value.trim().toUpperCase(), f = document.getElementById("filtro-estado-eq").value;
+    return DB.equipos.filter(x => (f==="BAJA"?x.estado==="BAJA":x.estado!=="BAJA") && (!q || JSON.stringify(x).toUpperCase().includes(q)));
+}
+function marcarTodasEtiquetas(si) { equiposVisibles().forEach(eq => si ? etiqSel.add(String(eq.id)) : etiqSel.delete(String(eq.id))); renderEquipos(); }
+function limpiarSeleccionEtiquetas() { etiqSel.clear(); renderEquipos(); }
+function actualizarInfoEtiquetas() {
+    const info = document.getElementById("etiq-sel-info"); if (!info) return;
+    info.textContent = etiqSel.size ? `${etiqSel.size} etiqueta(s) marcada(s)` : "";
+    const vis = equiposVisibles(), t = document.getElementById("etiq-todos");
+    if (t) { const n = vis.filter(eq => etiqSel.has(String(eq.id))).length; t.checked = vis.length > 0 && n === vis.length; t.indeterminate = n > 0 && n < vis.length; }
+}
 async function pdfEtiquetas() {
-    const act = DB.equipos.filter(x => x.estado!=="BAJA" && x.codigo_generado); if (!act.length) return alert("Sin equipos activos.");
+    let act;
+    if (etiqSel.size) act = DB.equipos.filter(x => etiqSel.has(String(x.id)) && x.codigo_generado);
+    else {
+        if (!confirm("No marcaste ningún equipo.\n\nMarca en la primera columna los equipos que quieres imprimir.\n\n¿Quieres imprimir las etiquetas de TODOS los equipos activos?")) return;
+        act = DB.equipos.filter(x => x.estado!=="BAJA" && x.codigo_generado);
+    }
+    if (!act.length) return alert("Los equipos marcados no tienen código.");
     const doc = new window.jspdf.jsPDF({ unit:"pt", format:"letter" }), logo = localStorage.getItem("tic_logo");
     let x=18, y=20, c=0;
     for (const eq of act) {
@@ -1468,7 +1492,7 @@ async function pdfEtiquetas() {
         doc.setFontSize(5.5); doc.text(doc.splitTextToSize(eq.codigo_generado, 82), cx, y+41, {align:"center"});
         if (++c===4) { c=0; x=18; y+=64; } else x+=144;
     }
-    doc.save("Etiquetas_TIC_4Col.pdf");
+    doc.save(etiqSel.size ? `Etiquetas_TIC_${act.length}_equipos.pdf` : "Etiquetas_TIC_4Col.pdf");
 }
 function excelEquipos() {
     const wb = XLSX.utils.book_new();
