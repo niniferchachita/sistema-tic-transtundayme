@@ -271,7 +271,7 @@
                     <label>Área Responsable 3</label><input type="text" id="eq-area_3">
                     <label>Responsable 3</label><input type="text" id="eq-responsable_3">
                     <label>Serie del Producto *</label><input type="text" id="eq-serie" required>
-                    <label>Número de Equipo *</label><input type="text" id="eq-numero_equipo" required placeholder="TT0001">
+                    <label>Número de Equipo *</label><input type="text" id="eq-numero_equipo" required placeholder="TT0001" title="Se genera automáticamente con el siguiente número disponible">
                     <label>Tipo de Entrega *</label>
                     <select id="eq-tipo_entrega">
                         <option>ASIGNACIÓN COMPARTIDA</option>
@@ -279,7 +279,7 @@
                         <option>RENOVACIÓN</option>
                         <option>ASIGNACIÓN</option>
                     </select>
-                    <label>Foto Real del Equipo</label><input type="file" id="eq-foto" accept="image/*" onchange="leerFoto(event, 'eqNueva')">
+                    <label>Fotos Reales del Equipo (hasta 3)</label><input type="file" id="eq-foto" accept="image/*" multiple onchange="leerFoto(event, 'eqNueva')"><small id="info-fotos-eqNueva" style="display:block;font-size:11px;color:#555;"></small>
                     <button type="submit" class="btn btn-full" style="background:#1e40af;">💾 Guardar Nuevo Ítem</button>
                 </form>
                 <div id="qr-equipo-generado-box" class="qr-equipo-box hidden">
@@ -630,7 +630,7 @@
         <option>RENOVACIÓN</option>
         <option>ASIGNACIÓN</option>
     </select>
-    <label>Cambiar Foto</label><input type="file" accept="image/*" onchange="leerFoto(event, 'eqEd')">
+    <label>Cambiar Fotos (hasta 3)</label><input type="file" id="ed-foto" accept="image/*" multiple onchange="leerFoto(event, 'eqEd')"><small id="info-fotos-eqEd" style="display:block;font-size:11px;color:#555;"></small>
     <button class="btn btn-full" style="background:#0284c7;" onclick="guardarEdicionEquipo()">💾 Guardar Cambios</button>
     <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cancelar</button>
 </div></div>
@@ -748,7 +748,7 @@ async function cargarDBDesdeSupabase() {
 }
 
 let userActivo = null, sel = { eq:null, sw:null, mt:null, sum:null, cr:null, insp:null, acc:null, cam:null };
-let fotosTemp = { eqNueva: "", eqEd: "" };
+let fotosTemp = { eqNueva: [], eqEd: [] };
 
 // ==================== CÓDIGO QR POR EQUIPO Y BLOQUEO AL ESCANEAR ====================
 function construirLinkQREquipo(eq) {
@@ -1133,7 +1133,18 @@ function comprimirImagen(dataUrl, maxLado = 900, calidad = 0.75) {
         img.src = dataUrl;
     });
 }
-function leerFoto(e, k) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async ev => { fotosTemp[k] = await comprimirImagen(ev.target.result, 900, 0.75); }; r.readAsDataURL(f); }
+// Lee hasta 3 fotos por equipo
+const MAX_FOTOS_EQ = 3;
+const fotosDeEquipo = eq => (Array.isArray(eq.fotos) && eq.fotos.length) ? eq.fotos.filter(Boolean) : (eq.foto ? [eq.foto] : []);
+function infoFotos(k) { const el = document.getElementById("info-fotos-" + k); if (el) { const n = (fotosTemp[k] || []).length; el.textContent = n ? `${n} foto(s) lista(s) para el acta` : "Sin fotos"; } }
+async function leerFoto(e, k) {
+    let files = Array.from(e.target.files || []); if (!files.length) return;
+    if (files.length > MAX_FOTOS_EQ) { alert(`Solo se permiten hasta ${MAX_FOTOS_EQ} fotos. Se tomarán las primeras ${MAX_FOTOS_EQ}.`); files = files.slice(0, MAX_FOTOS_EQ); }
+    const leer = f => new Promise(res => { const r = new FileReader(); r.onload = ev => res(ev.target.result); r.readAsDataURL(f); });
+    const out = [];
+    for (const f of files) out.push(await comprimirImagen(await leer(f), 900, 0.75));
+    fotosTemp[k] = out; infoFotos(k);
+}
 function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
 function volverMenu() { document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); }
 function abrirModulo(mod) {
@@ -1228,14 +1239,26 @@ function dibujarHeaderPDF(doc, titulo, conMeta = true, codDoc = null, revDoc = n
 
 // ==================== 1. EQUIPOS ====================
 const calcCod = (det, num, area, ser) => `IT_${det.slice(0,3)}${num}${area.slice(0,3)}-${ser.slice(-4)}`;
+function siguienteNumeroEquipo() {
+    let max = 0;
+    (DB.equipos || []).forEach(x => { const m = String(x.numero_equipo || "").toUpperCase().match(/^TT0*(\d+)$/); if (m) max = Math.max(max, parseInt(m[1], 10)); });
+    return "TT" + String(max + 1).padStart(4, "0");
+}
+function autoNumeroEquipo(forzar) {
+    const inp = document.getElementById("eq-numero_equipo");
+    if (!inp) return;
+    // Se recalcula si está vacío o si el valor actual fue puesto automáticamente (no escrito a mano)
+    if (forzar || !inp.value.trim() || inp.value === inp.dataset.auto) { inp.value = siguienteNumeroEquipo(); inp.dataset.auto = inp.value; }
+}
 function registrarEquipo(e) {
     e.preventDefault();
     const g = k => document.getElementById("eq-"+k).value.trim().toUpperCase();
     if (DB.equipos.some(x => x.numero_equipo === g("numero_equipo"))) return alert("Número de equipo duplicado.");
-    const eq = { id: Date.now(), fecha_factura:g("fecha_factura"), fecha_entrega:g("fecha_entrega"), detalle:g("detalle"), marca:g("marca"), modelo:g("modelo"), material:g("material"), color:g("color"), estado:g("estado")||"OPERATIVO", area:g("area"), responsable:g("responsable"), area_2:g("area_2"), responsable_2:g("responsable_2"), area_3:g("area_3"), responsable_3:g("responsable_3"), serie:g("serie"), numero_equipo:g("numero_equipo"), tipo_entrega:document.getElementById("eq-tipo_entrega").value, codigo_generado:calcCod(g("detalle"),g("numero_equipo"),g("area"),g("serie")), foto:fotosTemp.eqNueva };
-    DB.equipos.unshift(eq); guardarDB(); document.getElementById("form-equipo").reset(); document.getElementById("eq-estado").value="OPERATIVO"; fotosTemp.eqNueva=""; renderEquipos(); mostrarQREquipoGenerado(eq); alert("Equipo registrado y código QR generado.");
+    const eq = { id: Date.now(), fecha_factura:g("fecha_factura"), fecha_entrega:g("fecha_entrega"), detalle:g("detalle"), marca:g("marca"), modelo:g("modelo"), material:g("material"), color:g("color"), estado:g("estado")||"OPERATIVO", area:g("area"), responsable:g("responsable"), area_2:g("area_2"), responsable_2:g("responsable_2"), area_3:g("area_3"), responsable_3:g("responsable_3"), serie:g("serie"), numero_equipo:g("numero_equipo"), tipo_entrega:document.getElementById("eq-tipo_entrega").value, codigo_generado:calcCod(g("detalle"),g("numero_equipo"),g("area"),g("serie")), fotos:fotosTemp.eqNueva.slice(0, MAX_FOTOS_EQ), foto:fotosTemp.eqNueva[0] || "" };
+    DB.equipos.unshift(eq); guardarDB(); document.getElementById("form-equipo").reset(); document.getElementById("eq-estado").value="OPERATIVO"; fotosTemp.eqNueva=[]; infoFotos("eqNueva"); renderEquipos(); autoNumeroEquipo(true); mostrarQREquipoGenerado(eq); alert("Equipo registrado y código QR generado.");
 }
 function renderEquipos() {
+    autoNumeroEquipo(false);
     const q = document.getElementById("buscar-eq").value.trim().toUpperCase(), f = document.getElementById("filtro-estado-eq").value, tb = document.getElementById("tbody-equipos");
     tb.innerHTML = "";
     DB.equipos.filter(x => (f==="BAJA"?x.estado==="BAJA":x.estado!=="BAJA") && (!q || JSON.stringify(x).toUpperCase().includes(q))).forEach((eq, i) => {
@@ -1250,12 +1273,12 @@ function abrirEditarEquipo() {
     const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo.");
     document.getElementById("ed-id").value = eq.id;
     ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo","tipo_entrega"].forEach(k => document.getElementById("ed-"+k).value = eq[k]||"");
-    fotosTemp.eqEd = eq.foto||""; document.getElementById("modal-editar-eq").classList.remove("hidden");
+    fotosTemp.eqEd = fotosDeEquipo(eq); const fe = document.getElementById("ed-foto"); if (fe) fe.value = ""; infoFotos("eqEd"); document.getElementById("modal-editar-eq").classList.remove("hidden");
 }
 function guardarEdicionEquipo() {
     const eq = DB.equipos.find(x => x.id===Number(document.getElementById("ed-id").value)); if (!eq) return;
     ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo"].forEach(k => eq[k] = document.getElementById("ed-"+k).value.trim().toUpperCase());
-    eq.tipo_entrega = document.getElementById("ed-tipo_entrega").value; eq.codigo_generado = calcCod(eq.detalle,eq.numero_equipo,eq.area,eq.serie); eq.foto = fotosTemp.eqEd;
+    eq.tipo_entrega = document.getElementById("ed-tipo_entrega").value; eq.codigo_generado = calcCod(eq.detalle,eq.numero_equipo,eq.area,eq.serie); eq.fotos = (fotosTemp.eqEd || []).slice(0, MAX_FOTOS_EQ); eq.foto = eq.fotos[0] || "";
     guardarDB(); cerrarModales(); renderEquipos(); mostrarQREquipoGenerado(eq);
 }
 function darBajaEquipo() { const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo."); if (confirm(`¿Dar de baja ${eq.numero_equipo}?`)) { eq.estado="BAJA"; guardarDB(); renderEquipos(); } }
@@ -1384,8 +1407,19 @@ function pdfActaEquipo() {
     const altoFoto = 112;
     doc.setLineWidth(0.8);
     doc.rect(30, yF, ancho, altoFoto);
-    if (eq.foto) {
-        doc.addImage(eq.foto, "JPEG", 205, yF + 4, 202, altoFoto - 8);
+    const fotosActa = fotosDeEquipo(eq).slice(0, MAX_FOTOS_EQ);
+    if (fotosActa.length) {
+        // Hasta 3 fotos lado a lado, centradas y sin deformarse
+        const sep = 8, n = fotosActa.length, altoMax = altoFoto - 8;
+        const anchoSlot = Math.min(202, (ancho - sep * (n + 1)) / n);
+        const totalW = anchoSlot * n + sep * (n - 1);
+        let x0 = 30 + (ancho - totalW) / 2;
+        fotosActa.forEach((img, i) => {
+            let w = anchoSlot, h = altoMax;
+            try { const pr = doc.getImageProperties(img); const r = pr.width / pr.height; if (w / h > r) w = h * r; else h = w / r; } catch (e) {}
+            const xs = x0 + i * (anchoSlot + sep) + (anchoSlot - w) / 2, ys = yF + 4 + (altoMax - h) / 2;
+            doc.addImage(img, "JPEG", xs, ys, w, h);
+        });
     } else {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8.5);
@@ -1488,14 +1522,16 @@ async function pdfEtiquetas() {
         const cx = x+92;
         if (logo) doc.addImage(logo, "PNG", cx-22, y+3, 44, 14); else { doc.setFont("helvetica","bold"); doc.setFontSize(6); doc.text("TRANSTUNDAYME S.A.", cx, y+12, {align:"center"}); }
         doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.text("INFRAESTRUCTURA TIC", cx, y+30, {align:"center"});
-        doc.setFontSize(5.5); doc.text(doc.splitTextToSize(eq.codigo_generado, 82), cx, y+41, {align:"center"});
+        const lineasCod = doc.splitTextToSize(eq.codigo_generado, 82);
+        doc.setFontSize(5.5); doc.text(lineasCod, cx, y+39, {align:"center"});
+        if (eq.fecha_entrega) { doc.setFont("helvetica","normal"); doc.setFontSize(5); doc.text(`F. ENTREGA: ${eq.fecha_entrega}`, cx, y+39 + lineasCod.length*6 + 2, {align:"center"}); }
         if (++c===4) { c=0; x=18; y+=64; } else x+=144;
     }
     doc.save(etiqSel.size ? `Etiquetas_TIC_${act.length}_equipos.pdf` : "Etiquetas_TIC_4Col.pdf");
 }
 function excelEquipos() {
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.equipos.map(({foto, ...r}) => r)), "INVENTARIO TIC");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.equipos.map(({foto, fotos, ...r}) => r)), "INVENTARIO TIC");
     XLSX.writeFile(wb, "Inventario_TIC.xlsx");
 }
 
