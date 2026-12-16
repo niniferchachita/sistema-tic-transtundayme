@@ -1404,21 +1404,32 @@ function pdfActaEquipo() {
     });
 
     const yF = doc.lastAutoTable.finalY;
-    const altoFoto = 112;
+    const fotosActa = fotosDeEquipo(eq).slice(0, MAX_FOTOS_EQ);
+    // Alto del recuadro: crece según las fotos, sin quitar espacio a observaciones, fecha y firmas
+    const espacioLibre = (doc.internal.pageSize.getHeight() - 24 - 96) - 118 - yF;
+    const altoDeseado = fotosActa.length === 3 ? 300 : (fotosActa.length ? 200 : 112);
+    const altoFoto = Math.max(112, Math.min(altoDeseado, espacioLibre));
     doc.setLineWidth(0.8);
     doc.rect(30, yF, ancho, altoFoto);
-    const fotosActa = fotosDeEquipo(eq).slice(0, MAX_FOTOS_EQ);
     if (fotosActa.length) {
-        // Hasta 3 fotos lado a lado, centradas y sin deformarse
-        const sep = 8, n = fotosActa.length, altoMax = altoFoto - 8;
-        const anchoSlot = Math.min(202, (ancho - sep * (n + 1)) / n);
-        const totalW = anchoSlot * n + sep * (n - 1);
-        let x0 = 30 + (ancho - totalW) / 2;
-        fotosActa.forEach((img, i) => {
-            let w = anchoSlot, h = altoMax;
-            try { const pr = doc.getImageProperties(img); const r = pr.width / pr.height; if (w / h > r) w = h * r; else h = w / r; } catch (e) {}
-            const xs = x0 + i * (anchoSlot + sep) + (anchoSlot - w) / 2, ys = yF + 4 + (altoMax - h) / 2;
-            doc.addImage(img, "JPEG", xs, ys, w, h);
+        // 1 foto: grande al centro | 2 fotos: lado a lado | 3 fotos: 2 arriba y 1 abajo centrada
+        const m = 8, n = fotosActa.length;
+        const filas = n === 3 ? [[0, 1], [2]] : [fotosActa.map((_, i) => i)];
+        const altoFila = (altoFoto - m * (filas.length + 1)) / filas.length;
+        const anchoCelda = n === 1 ? ancho - 2 * m : (ancho - 3 * m) / 2;
+        filas.forEach((fila, f) => {
+            const anchoFila = anchoCelda * fila.length + m * (fila.length - 1);
+            const xFila = 30 + (ancho - anchoFila) / 2;
+            const yFila = yF + m + f * (altoFila + m);
+            fila.forEach((idx, j) => {
+                const img = fotosActa[idx];
+                let w = anchoCelda, h = altoFila;
+                try { const pr = doc.getImageProperties(img); const r = pr.width / pr.height; if (w / h > r) w = h * r; else h = w / r; } catch (e) {}
+                const xs = xFila + j * (anchoCelda + m) + (anchoCelda - w) / 2;
+                const ys = yFila + (altoFila - h) / 2;
+                doc.addImage(img, "JPEG", xs, ys, w, h);
+                doc.setLineWidth(0.3); doc.rect(xs, ys, w, h);
+            });
         });
     } else {
         doc.setFont("helvetica", "normal");
