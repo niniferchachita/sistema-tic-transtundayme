@@ -692,9 +692,25 @@ function mostrarAvisoSistema(msg, tipo = "memoria") {
 }
 
 let _syncTimer = null;
+// PROTECCIÓN: no se sube nada a la nube hasta haber leído primero lo que hay en ella
+let nubeLista = false, equiposEnNube = 0, respaldoNube = null;
 
 async function sincronizarDBConSupabase() {
     if (!sb) return;
+    if (!nubeLista) {
+        mostrarAvisoSistema("⚠ Aún no se pudo leer la nube. Los cambios quedan en este equipo y NO se suben para no borrar datos. Recargue la página.", "sync");
+        return;
+    }
+    // Nunca reemplazar una nube con equipos por una base sin equipos
+    if (equiposEnNube > 0 && (!DB.equipos || DB.equipos.length === 0)) {
+        mostrarAvisoSistema("⚠ Se bloqueó el guardado: este equipo no tiene datos y la nube sí. Recargue la página.", "sync");
+        return;
+    }
+    // Copia de seguridad (fila 2) de lo que había en la nube, una vez por sesión
+    if (respaldoNube) {
+        const copia = respaldoNube; respaldoNube = null;
+        try { await sb.from("sistema_estado").upsert({ id: 2, data: copia, actualizado_en: new Date().toISOString() }, { onConflict: "id" }); } catch (e) {}
+    }
     const payload = {
         id: 1,
         data: DB,
@@ -703,6 +719,7 @@ async function sincronizarDBConSupabase() {
     const { error } = await sb
         .from("sistema_estado")
         .upsert(payload, { onConflict: "id" });
+    if (!error) equiposEnNube = (DB.equipos || []).length;
     if (error) {
         console.warn("Error sincronizando DB con Supabase:", error.message);
         mostrarAvisoSistema("⚠ No se pudo sincronizar con la nube: " + error.message + ". Sus datos siguen en este equipo; reintente más tarde.", "sync");
@@ -732,10 +749,24 @@ async function cargarDBDesdeSupabase() {
         .eq("id", 1)
         .maybeSingle();
 
-    if (error || !data || !data.data) return false;
+    if (error) return false;              // no se pudo leer: se bloquea la subida
+    if (!data || !data.data) { nubeLista = true; return false; }   // nube nueva y vacía
     const nube = data.data;
     const tieneDatos = nube && typeof nube === "object" && Object.keys(nube).length > 0;
-    if (!tieneDatos) return false;
+    if (!tieneDatos) { nubeLista = true; return false; }
+
+    const eqNube = Array.isArray(nube.equipos) ? nube.equipos.length : 0;
+    const eqLocal = (DB && Array.isArray(DB.equipos)) ? DB.equipos.length : 0;
+    const esQR = new URLSearchParams(window.location.search).get("solicitud") === "1";
+    // RECUPERACIÓN: si la nube quedó vacía pero este computador aún tiene los datos, se devuelven a la nube
+    if (!esQR && eqNube === 0 && eqLocal > 0) {
+        nubeLista = true; equiposEnNube = 0;
+        await sincronizarDBConSupabase();
+        mostrarAvisoSistema(`✅ La nube estaba vacía. Se recuperaron ${eqLocal} equipos guardados en este computador y se subieron a la nube.`, "recuperado");
+        return true;
+    }
+    nubeLista = true; equiposEnNube = eqNube;
+    if (eqNube > 0) respaldoNube = nube;
 
     DB = normalizarDB(nube);
     try { if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", DB.formato.logo); } catch (e) {}
@@ -920,7 +951,8 @@ function aplicarModoQRUsuario() {
 window.addEventListener("DOMContentLoaded", () => {
     const esModoQR = aplicarModoQRUsuario();
     // Mantener la sesión iniciada (7 días) mientras el usuario no pulse "Cerrar sesión"
-    if (!esModoQR) {
+    const restaurarSesion = () => {
+        if (esModoQR) return;
         try {
             const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null");
             if (ses && ses.exp > Date.now()) {
@@ -928,8 +960,11 @@ window.addEventListener("DOMContentLoaded", () => {
                 if (f) entrarAlSistema(f, ses.area || "sistemas");
             } else if (ses) localStorage.removeItem("tic_sesion");
         } catch (e) {}
-    }
-    cargarDBDesdeSupabase().then(() => {
+    };
+    // Primero se lee la nube y DESPUÉS se abre la sesión guardada (antes se abría con datos viejos y podía borrar la nube)
+    const cargaInicial = cargarDBDesdeSupabase();
+    cargaInicial.catch(() => {}).finally(restaurarSesion);
+    cargaInicial.then(() => {
         if (esModoQR) {
             cargarLogoSolicitudUsuario();
             if (!document.getElementById("sol-equipo").value) mostrarNombreEquipoSolicitud(buscarNombreEquipoPorCodigo(document.getElementById("sol-codigo").value));
