@@ -11,7 +11,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
         * { box-sizing: border-box; font-family: Arial, sans-serif; }
@@ -637,11 +636,21 @@
 
 <script>
 // =========================================================================
-// BASE DE DATOS GRATIS EN LA NUBE (SUPABASE)
+// BASE DE DATOS EN LA NUBE: CLOUDFLARE (Worker "sistema-tic-api" + D1 "sistema_tic_db")
 // =========================================================================
-const SUPABASE_URL = "https://yghrrtetuscmtnepfphn.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_S7sekUwDpC0oC_e9EISQPQ_ap1PJYTM";
-const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+// Pegue aquí la dirección que muestra "npx wrangler deploy" (termina en .workers.dev)
+const API_URL = "https://sistema-tic-api.niniferchachita1999.workers.dev";
+const nubeActiva = /^https?:\/\//.test(API_URL);
+async function api(ruta, metodo = "GET", cuerpo, extraHeaders = {}) {
+    const r = await fetch(API_URL.replace(/\/+$/, "") + ruta, {
+        method: metodo,
+        headers: cuerpo !== undefined ? { "Content-Type": "application/json", ...extraHeaders } : extraHeaders,
+        body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined
+    });
+    let datos = null; try { datos = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((datos && datos.error) || ("Error " + r.status));
+    return datos;
+}
 
 const HOY = () => { const d = new Date(); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; };
 const COMPONENTES_MUTA = [
@@ -693,10 +702,14 @@ function mostrarAvisoSistema(msg, tipo = "memoria") {
 
 let _syncTimer = null;
 // PROTECCIÓN: no se sube nada a la nube hasta haber leído primero lo que hay en ella
-let nubeLista = false, equiposEnNube = 0, respaldoNube = null;
+let nubeLista = false, equiposEnNube = 0;
+// Las fotos solo se suben cuando cambian (se recuerda una "firma" de las ya subidas)
+const fotosEnNube = {};
+const firmaFotos = eq => (fotosDeEquipo(eq) || []).map(f => f.length + ":" + f.slice(-40)).join("|");
+function marcarFotosSubidas() { (DB.equipos || []).forEach(eq => { fotosEnNube[String(eq.id)] = firmaFotos(eq); }); }
 
-async function sincronizarDBConSupabase() {
-    if (!sb) return;
+async function sincronizarConNube() {
+    if (!nubeActiva) return;
     if (!nubeLista) {
         mostrarAvisoSistema("⚠ Aún no se pudo leer la nube. Los cambios quedan en este equipo y NO se suben para no borrar datos. Recargue la página.", "sync");
         return;
@@ -706,22 +719,22 @@ async function sincronizarDBConSupabase() {
         mostrarAvisoSistema("⚠ Se bloqueó el guardado: este equipo no tiene datos y la nube sí. Recargue la página.", "sync");
         return;
     }
-    // Copia de seguridad (fila 2) de lo que había en la nube, una vez por sesión
-    if (respaldoNube) {
-        const copia = respaldoNube; respaldoNube = null;
-        try { await sb.from("sistema_estado").upsert({ id: 2, data: copia, actualizado_en: new Date().toISOString() }, { onConflict: "id" }); } catch (e) {}
-    }
-    const payload = {
-        id: 1,
-        data: DB,
-        actualizado_en: new Date().toISOString()
-    };
-    const { error } = await sb
-        .from("sistema_estado")
-        .upsert(payload, { onConflict: "id" });
-    if (!error) equiposEnNube = (DB.equipos || []).length;
+    let error = null, faltanFotos = false;
+    try {
+        // Se envía todo menos las fotos; las fotos nuevas o cambiadas van aparte, de 10 en 10
+        const pendientes = (DB.equipos || []).filter(eq => fotosEnNube[String(eq.id)] !== firmaFotos(eq));
+        const lote = pendientes.slice(0, 10);
+        faltanFotos = pendientes.length > lote.length;
+        const _fotos = {};
+        lote.forEach(eq => { _fotos[String(eq.id)] = fotosDeEquipo(eq); });
+        const cuerpo = { ...DB, equipos: (DB.equipos || []).map(({ foto, fotos, ...resto }) => resto), _fotos };
+        await api("/api/estado", "PUT", cuerpo);
+        lote.forEach(eq => { fotosEnNube[String(eq.id)] = firmaFotos(eq); });
+        equiposEnNube = (DB.equipos || []).length;
+    } catch (e) { error = e; faltanFotos = false; }
+    if (faltanFotos) { clearTimeout(_syncTimer); _syncTimer = setTimeout(sincronizarConNube, 300); }
     if (error) {
-        console.warn("Error sincronizando DB con Supabase:", error.message);
+        console.warn("Error sincronizando con la nube:", error.message);
         mostrarAvisoSistema("⚠ No se pudo sincronizar con la nube: " + error.message + ". Sus datos siguen en este equipo; reintente más tarde.", "sync");
     } else {
         document.getElementById("aviso-sync")?.remove();
@@ -737,38 +750,30 @@ const guardarDB = () => {
     }
     clearTimeout(_syncTimer);
     _syncTimer = setTimeout(() => {
-        sincronizarDBConSupabase();
+        sincronizarConNube();
     }, 300);
 };
 
-async function cargarDBDesdeSupabase() {
-    if (!sb) return false;
-    const { data, error } = await sb
-        .from("sistema_estado")
-        .select("data")
-        .eq("id", 1)
-        .maybeSingle();
-
-    if (error) return false;              // no se pudo leer: se bloquea la subida
-    if (!data || !data.data) { nubeLista = true; return false; }   // nube nueva y vacía
-    const nube = data.data;
-    const tieneDatos = nube && typeof nube === "object" && Object.keys(nube).length > 0;
-    if (!tieneDatos) { nubeLista = true; return false; }
-
+async function cargarDBDesdeNube() {
+    if (!nubeActiva) return false;
+    let data = null;
+    try { data = await api("/api/estado"); } catch (e) { return false; }   // no se pudo leer: se bloquea la subida
+    const nube = (data && data.data && typeof data.data === "object") ? data.data : {};
     const eqNube = Array.isArray(nube.equipos) ? nube.equipos.length : 0;
     const eqLocal = (DB && Array.isArray(DB.equipos)) ? DB.equipos.length : 0;
     const esQR = new URLSearchParams(window.location.search).get("solicitud") === "1";
     // RECUPERACIÓN: si la nube quedó vacía pero este computador aún tiene los datos, se devuelven a la nube
     if (!esQR && eqNube === 0 && eqLocal > 0) {
         nubeLista = true; equiposEnNube = 0;
-        await sincronizarDBConSupabase();
+        await sincronizarConNube();
         mostrarAvisoSistema(`✅ La nube estaba vacía. Se recuperaron ${eqLocal} equipos guardados en este computador y se subieron a la nube.`, "recuperado");
         return true;
     }
     nubeLista = true; equiposEnNube = eqNube;
-    if (eqNube > 0) respaldoNube = nube;
+    if (!Object.keys(nube).length) return false;   // nube nueva y vacía: se trabaja con lo de este equipo
 
     DB = normalizarDB(nube);
+    marcarFotosSubidas();
     try { if (DB.formato && DB.formato.logo && !localStorage.getItem("tic_logo")) localStorage.setItem("tic_logo", DB.formato.logo); } catch (e) {}
     // En el modo QR (usuario final) no se copia toda la base al navegador
     if (new URLSearchParams(window.location.search).get("solicitud") === "1") return true;
@@ -962,7 +967,7 @@ window.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
     };
     // Primero se lee la nube y DESPUÉS se abre la sesión guardada (antes se abría con datos viejos y podía borrar la nube)
-    const cargaInicial = cargarDBDesdeSupabase();
+    const cargaInicial = cargarDBDesdeNube();
     cargaInicial.catch(() => {}).finally(restaurarSesion);
     cargaInicial.then(() => {
         if (esModoQR) {
@@ -996,9 +1001,9 @@ async function enviarSolicitudUsuario(e) {
     const razon = document.getElementById("sol-razon").value.trim().toUpperCase();
     const nuevaSol = { id: Date.now(), fecha: HOY(), codigo, responsable, razon, estado: "PENDIENTE" };
 
-    if (sb) {
-        const { error } = await sb.from("solicitudes_mantenimiento").insert([nuevaSol]);
-        if (error) { errBox.textContent = "No se pudo enviar la solicitud: " + error.message; errBox.classList.remove("hidden"); return; }
+    if (nubeActiva) {
+        try { await api("/api/solicitudes", "POST", nuevaSol); }
+        catch (error) { errBox.textContent = "No se pudo enviar la solicitud: " + error.message; errBox.classList.remove("hidden"); return; }
     } else {
         DB.solicitudes_mant.unshift(nuevaSol);
         guardarDB();
@@ -1019,9 +1024,8 @@ function copiarLinkSolicitud() {
 }
 
 async function obtenerSolicitudesPendientes() {
-    if (sb) {
-        const { data } = await sb.from("solicitudes_mantenimiento").select("*").eq("estado", "PENDIENTE").order("id", { ascending: false });
-        return data || [];
+    if (nubeActiva) {
+        try { return (await api("/api/solicitudes?estado=PENDIENTE")) || []; } catch (e) { return []; }
     }
     return DB.solicitudes_mant.filter(s => s.estado === "PENDIENTE");
 }
@@ -1060,8 +1064,8 @@ async function aceptarSolicitud(idSol) {
 
 async function marcarSolicitudAtendida(idSol) {
     if (!idSol) return;
-    if (sb) {
-        await sb.from("solicitudes_mantenimiento").update({ estado: "ATENDIDA" }).eq("id", Number(idSol));
+    if (nubeActiva) {
+        try { await api("/api/solicitudes/" + Number(idSol), "PATCH", { estado: "ATENDIDA" }); } catch (e) {}
     } else {
         const s = DB.solicitudes_mant.find(x => Number(x.id) === Number(idSol));
         if (s) { s.estado = "ATENDIDA"; guardarDB(); }
@@ -1070,7 +1074,7 @@ async function marcarSolicitudAtendida(idSol) {
 
 // ==================== LOGIN Y USUARIOS ====================
 async function iniciarSesion() {
-    await cargarDBDesdeSupabase();
+    await cargarDBDesdeNube();
     const u = document.getElementById("login-user").value.trim(), p = document.getElementById("login-pass").value.trim();
     const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
     if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }

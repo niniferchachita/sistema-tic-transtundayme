@@ -1,0 +1,8 @@
+name = "sistema-tic-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sistema_tic_db"
+database_id = "609c186d-697d-4854-96a4-7b6b53f4ab0b"
