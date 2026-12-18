@@ -357,7 +357,8 @@
                 <form id="form-maint" onsubmit="guardarMantenimiento(event)">
                     <input type="hidden" id="mt-edit-id">
                     <input type="hidden" id="mt-sol-id">
-                    <label>Fecha (DD/MM/AAAA) *</label><input type="text" id="mt-fecha" required>
+                    <label>Fecha de Solicitud (DD/MM/AAAA)</label><input type="text" id="mt-fecha-sol" placeholder="Si se deja vacía, se usa la fecha de registro">
+                    <label>Fecha de Registro (DD/MM/AAAA) *</label><input type="text" id="mt-fecha" required>
                     <label>Apartado *</label>
                     <select id="mt-apartado">
                         <option>MANTENIMIENTO DE EQUIPOS</option>
@@ -368,11 +369,13 @@
                     <datalist id="lista-equipos-mt"></datalist>
                     <label>Tipo de Trabajo *</label>
                     <select id="mt-tipo"><option>MANTENIMIENTO PREVENTIVO</option><option>MANTENIMIENTO CORRECTIVO</option><option>RECARGA DE TINTA</option><option>RECARGA DE TONER</option></select>
-                    <label>Suministro Utilizado (Opcional)</label>
+                    <label>Suministros Utilizados (Opcional)</label>
                     <div style="display:flex; gap:5px;">
                         <select id="mt-suministro" style="flex:1;"></select>
-                        <input type="number" id="mt-cant" value="0" min="0" style="width:65px;">
+                        <input type="number" id="mt-cant" value="1" min="1" style="width:60px;" title="Cantidad">
+                        <button type="button" class="btn" style="background:#059669; padding:4px 9px;" onclick="agregarSuministroMt()" title="Agregar a la lista">➕</button>
                     </div>
+                    <div id="mt-lista-sum" style="margin:4px 0 6px; font-size:12px;"></div>
                     <label>Razón del Mantenimiento *</label><textarea id="mt-razon" required></textarea>
                     <label>Descripción / Procedimiento *</label><textarea id="mt-desc" required></textarea>
                     <label>Observación para el Usuario</label><textarea id="mt-obs-user"></textarea>
@@ -398,7 +401,7 @@
                     <button class="btn" style="background:#be123c; margin-left:auto;" onclick="pdfMaintMensual()">📕 Reporte Mensual (PDF)</button>
                 </div>
                 <table>
-                    <thead><tr><th>ID</th><th>Fecha</th><th>Apartado</th><th>Código Equipo</th><th>Tipo Trabajo</th><th>Razón / Procedimiento</th></tr></thead>
+                    <thead><tr><th>ID</th><th>F. Solicitud</th><th>F. Registro</th><th>Apartado</th><th>Código Equipo</th><th>Tipo Trabajo</th><th>Razón / Procedimiento</th></tr></thead>
                     <tbody id="tbody-mt"></tbody>
                 </table>
             </div>
@@ -680,8 +683,15 @@ function normalizarDB(obj) {
         else if (!Array.isArray(r[k])) r[k] = base[k];
     });
     if (!r.usuarios.length) r.usuarios = base.usuarios;
+    // Los mantenimientos llevan un ID consecutivo (1, 2, 3...). Los que se crearon con un número largo
+    // (fecha y hora) reciben el siguiente número libre, en el orden en que se registraron.
+    const esLargo = m => Number(m.id) >= 1e6;
+    let sigMt = r.mantenimientos.filter(m => !esLargo(m)).reduce((mx, m) => Math.max(mx, Number(m.id) || 0), 0);
+    r.mantenimientos.filter(esLargo).sort((a, b) => Number(a.id) - Number(b.id)).forEach(m => { m.id = ++sigMt; });
     return r;
 }
+// Siguiente ID consecutivo de mantenimiento
+const siguienteIdMantenimiento = () => DB.mantenimientos.reduce((mx, m) => Math.max(mx, Number(m.id) || 0), 0) + 1;
 let DB;
 try { DB = normalizarDB(JSON.parse(localStorage.getItem("tic_sistema_completo") || "null")); } catch (e) { DB = DB_BASE(); }
 
@@ -1055,6 +1065,7 @@ async function aceptarSolicitud(idSol) {
     document.getElementById("mt-edit-id").value = "";
     document.getElementById("mt-sol-id").value = s.id;
     document.getElementById("mt-fecha").value = HOY();
+    document.getElementById("mt-fecha-sol").value = fechaSolo(s.fecha);
     document.getElementById("mt-equipo").value = s.codigo;
     document.getElementById("mt-solicitante").value = s.responsable;
     document.getElementById("mt-razon").value = s.razon;
@@ -1096,6 +1107,7 @@ function cambiarArea(a) {
 }
 function entrarAlSistema(f, area) {
     userActivo = f;
+    setTimeout(revisarAvisoRespaldo, 800);
     document.getElementById("vista-login").classList.add("hidden");
     if (area === "salud") {
         document.getElementById("vista-app").classList.add("hidden");
@@ -1193,7 +1205,7 @@ function abrirModulo(mod) {
     poblarSelectsEquipos();
     if (mod==="equipos") renderEquipos();
     if (mod==="software") renderSoftware();
-    if (mod==="mantenimiento") { document.getElementById("mt-fecha").value = HOY(); renderSolicitudesPendientes(); renderMantenimiento(); }
+    if (mod==="mantenimiento") { document.getElementById("mt-fecha").value = HOY(); pintarSuministrosMt(); renderSolicitudesPendientes(); renderMantenimiento(); }
     if (mod==="suministros") renderSuministros();
     if (mod==="correos") renderCorreos();
     if (mod==="inspeccion") { document.getElementById("insp-fecha").value = HOY(); renderInspecciones(); }
@@ -1210,8 +1222,26 @@ function poblarSelectsEquipos() {
     document.getElementById("mt-suministro").innerHTML = `<option value="">-- Ninguno --</option>` + sums.map(s => `<option value="${esc(s.nombre)}">${esc(s.nombre)} (Stock: ${esc(s.stock)})</option>`).join("");
 }
 function exportarRespaldoJSON() {
+    // Se anota en la nube la fecha del respaldo (así lo saben todos los computadores)
+    DB.ultimo_respaldo = { fecha: new Date().toISOString(), usuario: userActivo ? userActivo.usuario : "" };
     const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Respaldo_TIC_${HOY().replace(/\//g,'-')}.json`; a.click();
+    guardarDB();
+    document.getElementById("aviso-respaldo")?.remove();
+}
+// ===== Recordatorio de respaldo: avisa si pasaron más de 7 días sin descargar un respaldo =====
+const DIAS_AVISO_RESPALDO = 7;
+function revisarAvisoRespaldo() {
+    if (new URLSearchParams(window.location.search).get("solicitud") === "1") return;
+    const ult = DB && DB.ultimo_respaldo && DB.ultimo_respaldo.fecha ? new Date(DB.ultimo_respaldo.fecha) : null;
+    const dias = ult && !isNaN(ult) ? Math.floor((Date.now() - ult.getTime()) / 86400000) : null;
+    if (dias !== null && dias <= DIAS_AVISO_RESPALDO) { document.getElementById("aviso-respaldo")?.remove(); return; }
+    const txt = dias === null
+        ? "💾 Aún no hay respaldo registrado. Presione el botón verde «Respaldo» y guarde el archivo en OneDrive o en un USB."
+        : `💾 Han pasado ${dias} días desde el último respaldo (${ult.toLocaleDateString("es-EC")}). Presione el botón verde «Respaldo» y guarde el archivo en OneDrive o en un USB.`;
+    mostrarAvisoSistema(txt, "respaldo");
+    const b = document.getElementById("aviso-respaldo");
+    if (b) { b.style.bottom = "132px"; b.style.background = "#fee2e2"; b.style.borderColor = "#dc2626"; b.style.color = "#991b1b"; }
 }
 function importarRespaldoJSON(e) {
     const f = e.target.files[0]; if (!f) return;
@@ -1631,28 +1661,53 @@ function pdfSoftwareGeneral() {
 }
 
 // ==================== 3. MANTENIMIENTO ====================
+// Lista de suministros que se van agregando al mantenimiento (varios productos)
+let sumMt = [];
+function pintarSuministrosMt() {
+    const c = document.getElementById("mt-lista-sum"); if (!c) return;
+    c.innerHTML = sumMt.length ? sumMt.map((x, i) => `<div style="display:flex; align-items:center; gap:6px; background:#ecfdf5; border:1px solid #6ee7b7; border-radius:6px; padding:3px 7px; margin-top:3px;"><span style="flex:1;">${esc(x.nombre)} — <b>Cant: ${esc(x.cantidad)}</b></span><button type="button" onclick="quitarSuministroMt(${i})" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:bold;" title="Quitar">✖</button></div>`).join("")
+        : `<span style="color:#64748b;">Ningún suministro agregado. Elija uno, ponga la cantidad y presione ➕.</span>`;
+}
+function agregarSuministroMt() {
+    const nom = document.getElementById("mt-suministro").value, cant = Number(document.getElementById("mt-cant").value || 0);
+    if (!nom) return alert("Seleccione un suministro.");
+    if (!(cant > 0)) return alert("Ponga una cantidad mayor a 0.");
+    const ins = DB.suministros.find(s => s.nombre === nom);
+    const ya = sumMt.filter(x => x.nombre === nom).reduce((t, x) => t + x.cantidad, 0);
+    if (!ins || ins.stock < ya + cant) return alert(`Stock insuficiente de ${nom}. Disponible: ${ins ? ins.stock - ya : 0}.`);
+    const ex = sumMt.find(x => x.nombre === nom);
+    if (ex) ex.cantidad += cant; else sumMt.push({ nombre: nom, cantidad: cant });
+    document.getElementById("mt-suministro").value = ""; document.getElementById("mt-cant").value = 1;
+    pintarSuministrosMt();
+}
+function quitarSuministroMt(i) { sumMt.splice(i, 1); pintarSuministrosMt(); }
+
 async function guardarMantenimiento(e) {
     e.preventDefault();
     const g = k => document.getElementById("mt-"+k).value.trim().toUpperCase();
     const editId = document.getElementById("mt-edit-id").value;
     const solId = document.getElementById("mt-sol-id").value;
-    const sumNom = document.getElementById("mt-suministro").value, cant = Number(document.getElementById("mt-cant").value || 0);
+    // Si eligió un suministro pero no presionó ➕, también se incluye
+    if (document.getElementById("mt-suministro").value) { agregarSuministroMt(); if (document.getElementById("mt-suministro").value) return; }
     let desc = g("desc");
-    if (!editId && sumNom && cant > 0) {
-        const ins = DB.suministros.find(s => s.nombre === sumNom);
-        if (!ins || ins.stock < cant) return alert("Stock insuficiente del suministro seleccionado.");
-        ins.stock -= cant;
-        DB.egresos.unshift({ nombre: sumNom, cantidad: cant, motivo: `MANTENIMIENTO ${g("equipo")} (${g("tipo")})`, fecha: HOY() });
-        desc += ` [SUMINISTRO: ${sumNom} | CANT: ${cant}]`;
+    for (const x of sumMt) {
+        const ins = DB.suministros.find(s => s.nombre === x.nombre);
+        if (!ins || ins.stock < x.cantidad) return alert(`Stock insuficiente de ${x.nombre}.`);
     }
+    sumMt.forEach(x => {
+        DB.suministros.find(s => s.nombre === x.nombre).stock -= x.cantidad;
+        DB.egresos.unshift({ nombre: x.nombre, cantidad: x.cantidad, motivo: `MANTENIMIENTO ${g("equipo")} (${g("tipo")})`, fecha: HOY() });
+    });
+    if (sumMt.length) desc += ` [SUMINISTROS: ${sumMt.map(x => `${x.nombre} | CANT: ${x.cantidad}`).join("; ")}]`;
+    const sumAnteriores = editId ? ((DB.mantenimientos.find(x => x.id === Number(editId)) || {}).suministros || []) : [];
     const eqObj = DB.equipos.find(x => x.numero_equipo === g("equipo") || x.codigo_generado === g("equipo"));
-    const item = { id: editId ? Number(editId) : Date.now(), fecha:g("fecha"), apartado:g("apartado"), equipo:eqObj?eqObj.numero_equipo:g("equipo"), codigo:eqObj?eqObj.codigo_generado:g("equipo"), tipo:g("tipo"), razon:g("razon"), desc, obs_user:g("obs-user")||"SERVICIO COMPLETADO CORRECTAMENTE.", solicitante:g("solicitante") };
+    const item = { id: editId ? Number(editId) : siguienteIdMantenimiento(), fecha:g("fecha"), fecha_solicitud:(document.getElementById("mt-fecha-sol").value.trim() || g("fecha")), apartado:g("apartado"), equipo:eqObj?eqObj.numero_equipo:g("equipo"), codigo:eqObj?eqObj.codigo_generado:g("equipo"), tipo:g("tipo"), razon:g("razon"), desc, suministros: sumAnteriores.concat(sumMt), obs_user:g("obs-user")||"SERVICIO COMPLETADO CORRECTAMENTE.", solicitante:g("solicitante") };
     if (editId) { const idx = DB.mantenimientos.findIndex(x=>x.id===Number(editId)); DB.mantenimientos[idx] = item; }
     else DB.mantenimientos.unshift(item);
 
     if (solId) await marcarSolicitudAtendida(solId);
 
-    guardarDB(); document.getElementById("form-maint").reset(); document.getElementById("mt-edit-id").value=""; document.getElementById("mt-sol-id").value=""; document.getElementById("mt-fecha").value=HOY();
+    guardarDB(); document.getElementById("form-maint").reset(); document.getElementById("mt-edit-id").value=""; document.getElementById("mt-sol-id").value=""; document.getElementById("mt-fecha-sol").value=""; sumMt = []; pintarSuministrosMt(); document.getElementById("mt-cant").value = 1; document.getElementById("mt-fecha").value=HOY();
     document.getElementById("btn-save-maint").textContent="🔧 Registrar Servicio"; poblarSelectsEquipos(); renderSolicitudesPendientes(); renderMantenimiento();
 }
 // Solicitudes de usuarios ya atendidas: se muestran en la misma tabla de mantenimientos
@@ -1686,8 +1741,8 @@ function renderMantenimiento() {
         const tr = document.createElement("tr"); if (m.id===sel.mt) tr.classList.add("selected");
         if (m.esSolicitud && m.id!==sel.mt) tr.style.background = "#fef9c3";
         tr.onclick = () => { sel.mt = m.id; renderMantenimiento(); };
-        const idTxt = m.esSolicitud ? "SOL" : String(m.id).slice(-4);
-        tr.innerHTML = `<td>${esc(idTxt)}</td><td>${esc(m.fecha)}</td><td>${esc(m.apartado)}</td><td><b>${esc(m.codigo)}</b></td><td>${esc(m.tipo)}</td><td style="text-align:left;">${esc(m.razon)} — ${esc(m.desc)}</td>`;
+        const idTxt = m.esSolicitud ? "SOL" : String(m.id);
+        tr.innerHTML = `<td>${esc(idTxt)}</td><td>${esc(m.esSolicitud ? m.fecha : (m.fecha_solicitud || m.fecha))}</td><td>${esc(m.esSolicitud ? "—" : m.fecha)}</td><td>${esc(m.apartado)}</td><td><b>${esc(m.codigo)}</b></td><td>${esc(m.tipo)}</td><td style="text-align:left;">${esc(m.razon)} — ${esc(m.desc)}</td>`;
         tb.appendChild(tr);
     });
 }
@@ -1697,13 +1752,13 @@ function editarMantenimiento() {
     const so = solicitudSeleccionada();
     if (so) {
         document.getElementById("mt-edit-id").value = ""; document.getElementById("mt-sol-id").value = "";
-        document.getElementById("mt-fecha").value = fechaSolo(so.fecha); document.getElementById("mt-equipo").value = so.codigo;
+        document.getElementById("mt-fecha-sol").value = fechaSolo(so.fecha); document.getElementById("mt-fecha").value = HOY(); document.getElementById("mt-equipo").value = so.codigo;
         document.getElementById("mt-solicitante").value = so.responsable || ""; document.getElementById("mt-razon").value = so.razon || "";
         document.getElementById("btn-save-maint").textContent = "🔧 Registrar Mantenimiento de esta Solicitud";
         return alert("Solicitud cargada en el formulario. Complete el tipo de trabajo, la descripción y guarde para registrarla como mantenimiento.");
     }
     const m = DB.mantenimientos.find(x => x.id===sel.mt); if (!m) return alert("Seleccione un mantenimiento.");
-    document.getElementById("mt-edit-id").value = m.id; document.getElementById("mt-sol-id").value = ""; document.getElementById("mt-fecha").value = m.fecha;
+    document.getElementById("mt-edit-id").value = m.id; document.getElementById("mt-sol-id").value = ""; document.getElementById("mt-fecha").value = m.fecha; document.getElementById("mt-fecha-sol").value = m.fecha_solicitud || m.fecha;
     document.getElementById("mt-apartado").value = m.apartado; document.getElementById("mt-equipo").value = m.codigo || m.equipo;
     document.getElementById("mt-tipo").value = m.tipo; document.getElementById("mt-razon").value = m.razon;
     document.getElementById("mt-desc").value = m.desc; document.getElementById("mt-obs-user").value = m.obs_user;
@@ -1765,7 +1820,8 @@ function pdfMaintIndividual() {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     doc.setTextColor(0, 0, 0);
-    doc.text(`FECHA: ${m.fecha || "____________________"}`, 30, 98);
+    // Arriba: fecha en que el usuario solicitó el soporte. Abajo (Cierre): fecha en que se registró el mantenimiento.
+    doc.text(`FECHA: ${m.fecha_solicitud || m.fecha || "____________________"}`, 30, 98);
     doc.text("TECNICO: TNLGA. JENNIFER MARCA", 315, 98);
 
     doc.autoTable({
@@ -1861,7 +1917,7 @@ function pdfMaintMensual() {
     if (!rows.length) return alert(`No hay mantenimientos en ${mes}/${anio}.`);
     const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
     dibujarHeaderPDF(doc, `REPORTE MENSUAL DE MANTENIMIENTO TIC (${mes}/${anio})`, false);
-    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["ID","Fecha","Código Equipo","Tipo Servicio","Razón del Mantenimiento","Procedimiento / Solución Ejecutada"]], body:rows.map((m,i)=>[i+1,m.fecha,m.codigo,m.tipo,m.razon,m.desc]), styles:{fontSize:8,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.6}, headStyles:{fillColor:[30,64,175],textColor:[255,255,255],fontStyle:"bold"} });
+    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["ID","F. Solicitud","F. Registro","Código Equipo","Tipo Servicio","Razón del Mantenimiento","Procedimiento / Solución Ejecutada"]], body:rows.map((m,i)=>[m.id,m.fecha_solicitud||m.fecha,m.fecha,m.codigo,m.tipo,m.razon,m.desc]), styles:{fontSize:8,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.6}, headStyles:{fillColor:[30,64,175],textColor:[255,255,255],fontStyle:"bold"} });
     const yPie = doc.lastAutoTable.finalY + 36;
     doc.setFont("helvetica","bold"); doc.setFontSize(8);
     doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, yPie, {align:"center"});

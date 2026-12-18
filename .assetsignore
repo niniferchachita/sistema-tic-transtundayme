@@ -1,0 +1,8 @@
+.git
+.gitignore
+.assetsignore
+worker
+static
+node_modules
+*.bak
+*.nuevo
