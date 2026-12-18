@@ -646,7 +646,7 @@
     <label>Responsable 3</label><input type="text" id="ed-responsable_3">
     <label>Serie *</label><input type="text" id="ed-serie">
     <label>N° Equipo *</label><input type="text" id="ed-numero_equipo">
-    <label>Código de etiqueta ya impresa (opcional)</label><input type="text" id="ed-codigo_fijo" placeholder="Déjelo vacío para que el código se calcule solo" title="Si escribe un código aquí, el equipo conserva ese código aunque cambie el área o la serie">
+    <label>Código del Equipo (etiqueta QR)</label><input type="text" id="ed-codigo_fijo" placeholder="Déjelo vacío para calcular uno nuevo" title="Este código no cambia aunque edite el área, la serie o el responsable. Cámbielo solo si va a imprimir una etiqueta nueva.">
     <label>Tipo Entrega</label>
     <select id="ed-tipo_entrega">
         <option>ASIGNACIÓN COMPARTIDA</option>
@@ -1381,7 +1381,7 @@ function registrarEquipo(e) {
     e.preventDefault();
     const g = k => document.getElementById("eq-"+k).value.trim().toUpperCase();
     if (DB.equipos.some(x => x.numero_equipo === g("numero_equipo"))) return alert("Número de equipo duplicado.");
-    const eq = { id: Date.now(), fecha_factura:g("fecha_factura"), fecha_entrega:g("fecha_entrega"), detalle:g("detalle"), marca:g("marca"), modelo:g("modelo"), material:g("material"), color:g("color"), estado:g("estado")||"OPERATIVO", area:g("area"), responsable:g("responsable"), area_2:g("area_2"), responsable_2:g("responsable_2"), area_3:g("area_3"), responsable_3:g("responsable_3"), serie:g("serie"), numero_equipo:g("numero_equipo"), tipo_entrega:document.getElementById("eq-tipo_entrega").value, codigo_fijo:g("codigo_fijo"), codigo_generado:(g("codigo_fijo") || calcCod(g("detalle"),g("numero_equipo"),g("area"),g("serie"))), fotos:fotosTemp.eqNueva.slice(0, MAX_FOTOS_EQ), foto:fotosTemp.eqNueva[0] || "" };
+    const eq = { id: Date.now(), fecha_factura:g("fecha_factura"), fecha_entrega:g("fecha_entrega"), detalle:g("detalle"), marca:g("marca"), modelo:g("modelo"), material:g("material"), color:g("color"), estado:g("estado")||"OPERATIVO", area:g("area"), responsable:g("responsable"), area_2:g("area_2"), responsable_2:g("responsable_2"), area_3:g("area_3"), responsable_3:g("responsable_3"), serie:g("serie"), numero_equipo:g("numero_equipo"), tipo_entrega:document.getElementById("eq-tipo_entrega").value, codigo_fijo:(g("codigo_fijo") || calcCod(g("detalle"),g("numero_equipo"),g("area"),g("serie"))), codigo_generado:(g("codigo_fijo") || calcCod(g("detalle"),g("numero_equipo"),g("area"),g("serie"))), fotos:fotosTemp.eqNueva.slice(0, MAX_FOTOS_EQ), foto:fotosTemp.eqNueva[0] || "" };
     DB.equipos.unshift(eq); guardarDB(); document.getElementById("form-equipo").reset(); document.getElementById("eq-estado").value="OPERATIVO"; fotosTemp.eqNueva=[]; infoFotos("eqNueva"); renderEquipos(); autoNumeroEquipo(true); mostrarQREquipoGenerado(eq); alert("Equipo registrado y código QR generado.");
 }
 function renderEquipos() {
@@ -1399,14 +1399,18 @@ function renderEquipos() {
 function abrirEditarEquipo() {
     const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo.");
     document.getElementById("ed-id").value = eq.id;
-    ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo","tipo_entrega","codigo_fijo"].forEach(k => document.getElementById("ed-"+k).value = eq[k]||"");
+    ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo","tipo_entrega"].forEach(k => document.getElementById("ed-"+k).value = eq[k]||"");
+    document.getElementById("ed-codigo_fijo").value = eq.codigo_fijo || eq.codigo_generado || "";
     fotosTemp.eqEd = fotosDeEquipo(eq); const fe = document.getElementById("ed-foto"); if (fe) fe.value = ""; infoFotos("eqEd"); document.getElementById("modal-editar-eq").classList.remove("hidden");
 }
 function guardarEdicionEquipo() {
     const eq = DB.equipos.find(x => x.id===Number(document.getElementById("ed-id").value)); if (!eq) return;
     ["fecha_factura","fecha_entrega","detalle","marca","modelo","material","color","estado","area","responsable","area_2","responsable_2","area_3","responsable_3","serie","numero_equipo","codigo_fijo"].forEach(k => eq[k] = document.getElementById("ed-"+k).value.trim().toUpperCase());
     // Si tiene un código de etiqueta ya impresa, se conserva; si no, se calcula como siempre
-    eq.tipo_entrega = document.getElementById("ed-tipo_entrega").value; eq.codigo_generado = eq.codigo_fijo || calcCod(eq.detalle,eq.numero_equipo,eq.area,eq.serie); eq.fotos = (fotosTemp.eqEd || []).slice(0, MAX_FOTOS_EQ); eq.foto = eq.fotos[0] || "";
+    // El código del equipo (el de su etiqueta QR) NO cambia al editar. Solo cambia si se escribe otro a mano.
+    eq.tipo_entrega = document.getElementById("ed-tipo_entrega").value;
+    eq.codigo_generado = eq.codigo_fijo || calcCod(eq.detalle,eq.numero_equipo,eq.area,eq.serie);
+    eq.codigo_fijo = eq.codigo_generado; eq.fotos = (fotosTemp.eqEd || []).slice(0, MAX_FOTOS_EQ); eq.foto = eq.fotos[0] || "";
     guardarDB(); cerrarModales(); renderEquipos(); mostrarQREquipoGenerado(eq);
 }
 function darBajaEquipo() { const eq = DB.equipos.find(x => x.id===sel.eq); if (!eq) return alert("Seleccione un equipo."); if (confirm(`¿Dar de baja ${eq.numero_equipo}?`)) { eq.estado="BAJA"; guardarDB(); renderEquipos(); } }
