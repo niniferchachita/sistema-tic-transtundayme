@@ -522,38 +522,60 @@
         <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>📧 CORREOS INSTITUCIONALES</b></div>
         <div class="layout-modulo">
             <div class="panel-form">
-                <h3>ASIGNACIÓN DE CORREO</h3>
+                <h3 id="cr-form-titulo">ASIGNACIÓN DE CORREO</h3>
                 <form id="form-cr" onsubmit="guardarCorreo(event)">
-                    <label>Fecha Solicitud</label><input type="text" id="cr-f_sol">
-                    <label>Departamento / Área</label><input type="text" id="cr-dep">
-                    <label>Supervisor</label><input type="text" id="cr-sup">
-                    <label>Cargo Supervisor</label><input type="text" id="cr-csup">
+                    <input type="hidden" id="cr-edit">
+                    <label>Fecha Solicitud</label><input type="text" id="cr-f_sol" placeholder="DD/MM/AAAA">
+                    <label>Departamento / Área</label><input type="text" id="cr-dep" list="cr-lista-dep"><datalist id="cr-lista-dep"></datalist>
+                    <div style="display:flex; gap:6px;">
+                        <div style="flex:1;"><label>Supervisor</label><input type="text" id="cr-sup" list="cr-lista-sup"><datalist id="cr-lista-sup"></datalist></div>
+                        <div style="flex:1;"><label>Cargo Supervisor</label><input type="text" id="cr-csup" list="cr-lista-cargo"></div>
+                    </div>
                     <label>Usuario Final 1 *</label><input type="text" id="cr-u1" required>
-                    <label>Cédula U1</label><input type="text" id="cr-c1">
-                    <label>Cargo U1</label><input type="text" id="cr-ca1">
+                    <div style="display:flex; gap:6px;">
+                        <div style="flex:1;"><label>Cédula U1</label><input type="text" id="cr-c1" maxlength="13" oninput="validarCedulaCampo(this)"></div>
+                        <div style="flex:1;"><label>Cargo U1</label><input type="text" id="cr-ca1" list="cr-lista-cargo"></div>
+                    </div>
                     <label>Usuario Final 2 (Opcional)</label><input type="text" id="cr-u2">
-                    <label>Cédula U2</label><input type="text" id="cr-c2">
-                    <label>Cargo U2</label><input type="text" id="cr-ca2">
-                    <label>Dirección Correo *</label><input type="text" id="cr-correo" required placeholder="it@transtundayme.com">
-                    <label>Contraseña Inicial *</label><input type="text" id="cr-clave" required>
-                    <label>Fecha Activación</label><input type="text" id="cr-f_act">
+                    <div style="display:flex; gap:6px;">
+                        <div style="flex:1;"><label>Cédula U2</label><input type="text" id="cr-c2" maxlength="13" oninput="validarCedulaCampo(this)"></div>
+                        <div style="flex:1;"><label>Cargo U2</label><input type="text" id="cr-ca2" list="cr-lista-cargo"></div>
+                    </div>
+                    <datalist id="cr-lista-cargo"></datalist>
+                    <label>Dirección Correo *</label><input type="text" id="cr-correo" required placeholder="usuario@transtundayme.com" oninput="validarCorreoCampo()">
+                    <div id="cr-correo-aviso" style="font-size:10.5px; font-weight:bold;"></div>
+                    <label>Contraseña Inicial *</label>
+                    <div style="display:flex; gap:4px;">
+                        <input type="text" id="cr-clave" required style="flex:1;">
+                        <button type="button" class="btn" style="background:#1c1c1c; padding:4px 8px;" title="Generar contraseña inicial" onclick="generarClaveCorreo()">🎲</button>
+                    </div>
+                    <label style="font-weight:normal; display:flex; align-items:center; gap:5px;"><input type="checkbox" id="cr-cambiada" style="width:auto; margin:0;"> El usuario ya cambió la contraseña inicial</label>
+                    <label>Fecha Activación</label><input type="text" id="cr-f_act" placeholder="DD/MM/AAAA">
+                    <label>Redirigir a (si aplica)</label><input type="text" id="cr-redir" placeholder="otro@transtundayme.com">
                     <label>Observaciones</label><input type="text" id="cr-obs">
-                    <button type="submit" class="btn btn-full" style="background:#1c1c1c;">📧 Registrar Cuenta</button>
+                    <button type="submit" class="btn btn-full" style="background:#1c1c1c;" id="cr-btn-guardar">📧 Registrar Cuenta</button>
+                    <button type="button" class="btn btn-full hidden" style="background:#6b7280;" id="cr-btn-cancelar" onclick="limpiarFormCorreo()">✖ Cancelar Edición</button>
                 </form>
             </div>
             <div class="panel-tabla">
                 <div class="search-bar">
                     <b>🔍</b><input type="text" id="buscar-cr" placeholder="Buscar nombre, cédula o correo..." oninput="renderCorreos()">
-                    <select id="filtro-cr" style="width:160px; margin-left:auto;" onchange="renderCorreos()"><option value="ACTIVO">SOLO ACTIVOS</option><option value="DESVINCULADO">SOLO DESVINCULADOS</option><option value="TODOS">VER TODOS</option></select>
+                    <select id="filtro-cr" style="width:auto;" onchange="renderCorreos()"><option value="ACTIVO">SOLO ACTIVOS</option><option value="PENDIENTE">CLAVE INICIAL SIN CAMBIAR</option><option value="DESVINCULADO">SOLO DESVINCULADOS</option><option value="TODOS">VER TODOS</option></select>
+                    <span id="cr-resumen" style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;"></span>
                 </div>
                 <div class="actions-bar">
-                    <button class="btn" style="background:#ea580c;" onclick="desvincularCorreo()">🔗 Desvincular</button>
+                    <button class="btn" style="background:#ea580c;" onclick="editarCorreo()">✏️ Editar</button>
+                    <button class="btn" style="background:#0f766e;" onclick="reasignarCorreo()">🔁 Reasignar a otra persona</button>
+                    <button class="btn" style="background:#16a34a;" onclick="marcarClaveCambiada()">✅ Clave ya cambiada</button>
+                    <button class="btn" style="background:#b45309;" onclick="desvincularCorreo()">🔗 Desvincular</button>
+                    <button class="btn" style="background:#3a3a3a;" onclick="verHistorialCorreo()">🕘 Historial</button>
                     <button class="btn" style="background:#dc2626;" onclick="eliminarCorreo()">🗑️ Eliminar</button>
-                    <button class="btn" style="background:#3a3a3a;" onclick="pdfActaCorreo()">📄 Emitir Acta (PDF)</button>
-                    <button class="btn" style="background:#10b981; margin-left:auto;" onclick="excelCorreos()">📊 Excel</button>
+                    <button class="btn" style="background:#1c1c1c; margin-left:auto;" onclick="pdfActaCorreo()">📄 Acta de Entrega</button>
+                    <button class="btn" style="background:#b8261a;" onclick="pdfActaBajaCorreo()">📄 Acta de Baja</button>
+                    <button class="btn" style="background:#10b981;" onclick="excelCorreos()">📊 Excel</button>
                 </div>
                 <table>
-                    <thead><tr><th>ID</th><th>F. Solicitud</th><th>Usuario(s)</th><th>Cédula(s)</th><th>Cargo(s)</th><th>Correo</th><th>Clave</th><th>Activación</th><th>Estado</th></tr></thead>
+                    <thead><tr><th>ID</th><th>F. Solicitud</th><th>Departamento</th><th>Usuario(s)</th><th>Cédula(s)</th><th>Cargo(s)</th><th>Correo</th><th>Clave</th><th>Activación</th><th>Estado</th></tr></thead>
                     <tbody id="tbody-cr"></tbody>
                 </table>
             </div>
@@ -1459,7 +1481,7 @@ function abrirModulo(mod) {
     if (mod==="software") renderSoftware();
     if (mod==="mantenimiento") { document.getElementById("mt-fecha").value = HOY(); pintarSuministrosMt(); renderSolicitudesPendientes(); renderMantenimiento(); }
     if (mod==="suministros") renderSuministros();
-    if (mod==="correos") renderCorreos();
+    if (mod==="correos") { if (!document.getElementById("cr-edit").value) limpiarFormCorreo(); renderCorreos(); }
     if (mod==="inspeccion") { if (!document.getElementById("insp-edit").value) document.getElementById("insp-fecha").value = HOY(); cambiarEquipoInspeccion(); renderInspecciones(); }
     if (mod==="accesos") renderAccesos();
     if (mod==="camaras") { iniciarCamaras(); }
@@ -2533,24 +2555,160 @@ function pdfSolicitudCompra() {
 }
 
 // ==================== 5. CORREOS ====================
+const DOMINIO_CORREO = "@transtundayme.com";
+// Cédula ecuatoriana (10 dígitos, verificador módulo 10)
+function cedulaValida(c) {
+    c = String(c || "").trim(); if (!/^\d{10}$/.test(c)) return false;
+    const prov = Number(c.slice(0, 2)); if (!((prov >= 1 && prov <= 24) || prov === 30) || Number(c[2]) >= 6) return false;
+    let s = 0; for (let i = 0; i < 9; i++) { let v = Number(c[i]) * (i % 2 === 0 ? 2 : 1); if (v > 9) v -= 9; s += v; }
+    return (10 - (s % 10)) % 10 === Number(c[9]);
+}
+function validarCedulaCampo(inp) { const v = inp.value.trim(); inp.style.borderColor = !v ? "" : cedulaValida(v) ? "#16a34a" : "#dc2626"; inp.title = !v ? "" : cedulaValida(v) ? "Cédula válida" : "Cédula no válida"; }
+function validarCorreoCampo() {
+    const v = document.getElementById("cr-correo").value.trim().toLowerCase(), box = document.getElementById("cr-correo-aviso"), ed = document.getElementById("cr-edit").value;
+    if (!v) { box.textContent = ""; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(v)) { box.innerHTML = `<span style="color:#dc2626;">Formato de correo no válido</span>`; return; }
+    const dup = DB.correos.find(c => c.correo === v && c.estado !== "DESVINCULADO" && String(c.id) !== ed);
+    if (dup) { box.innerHTML = `<span style="color:#dc2626;">⚠ Este correo ya está activo (asignado a ${esc(dup.u1)})</span>`; return; }
+    box.innerHTML = v.endsWith(DOMINIO_CORREO) ? `<span style="color:#16a34a;">✔ Correo institucional</span>` : `<span style="color:#ea580c;">No es del dominio ${DOMINIO_CORREO}</span>`;
+}
+function generarClaveCorreo() {
+    const cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", a = new Uint32Array(8); crypto.getRandomValues(a);
+    document.getElementById("cr-clave").value = "Tt" + Array.from(a, n => cs[n % cs.length]).join("") + "#" + (new Date().getFullYear() % 100);
+}
+const claveCambiadaCr = c => !!c.clave_cambiada;
+function limpiarFormCorreo() {
+    document.getElementById("form-cr").reset(); document.getElementById("cr-edit").value = ""; validarCorreoCampo();
+    ["cr-c1", "cr-c2"].forEach(id => validarCedulaCampo(document.getElementById(id)));
+    document.getElementById("cr-form-titulo").textContent = "ASIGNACIÓN DE CORREO";
+    document.getElementById("cr-btn-guardar").textContent = "📧 Registrar Cuenta";
+    document.getElementById("cr-btn-cancelar").classList.add("hidden");
+    if (!document.getElementById("cr-f_sol").value) document.getElementById("cr-f_sol").value = HOY();
+    if (!document.getElementById("cr-f_act").value) document.getElementById("cr-f_act").value = HOY();
+}
 function guardarCorreo(e) {
     e.preventDefault();
-    const g = k => document.getElementById("cr-"+k).value.trim().toUpperCase();
-    DB.correos.unshift({ id:Date.now(), f_sol:g("f_sol"), dep:g("dep"), sup:g("sup"), csup:g("csup"), u1:g("u1"), c1:g("c1"), ca1:g("ca1"), u2:g("u2"), c2:g("c2"), ca2:g("ca2"), correo:g("correo").toLowerCase(), clave:document.getElementById("cr-clave").value.trim(), f_act:g("f_act"), obs:g("obs"), estado:"ACTIVO" });
-    guardarDB(); document.getElementById("form-cr").reset(); renderCorreos();
+    const g = k => document.getElementById("cr-" + k).value.trim().toUpperCase(), ed = document.getElementById("cr-edit").value, usuario = userActivo ? userActivo.usuario : "";
+    const datos = { f_sol: g("f_sol"), dep: g("dep"), sup: g("sup"), csup: g("csup"), u1: g("u1"), c1: g("c1"), ca1: g("ca1"), u2: g("u2"), c2: g("c2"), ca2: g("ca2"), correo: g("correo").toLowerCase(), clave: document.getElementById("cr-clave").value.trim(), f_act: g("f_act"), redir: g("redir").toLowerCase(), obs: g("obs"), clave_cambiada: document.getElementById("cr-cambiada").checked };
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(datos.correo)) return alert("El correo no tiene un formato válido.");
+    const dup = DB.correos.find(c => c.correo === datos.correo && c.estado !== "DESVINCULADO" && String(c.id) !== ed);
+    if (dup) return alert(`El correo ${datos.correo} ya está activo y asignado a ${dup.u1}. Use 🔁 Reasignar si cambia de persona.`);
+    const malas = [datos.c1, datos.c2].filter(c => c && !cedulaValida(c));
+    if (malas.length && !confirm(`La cédula ${malas.join(", ")} no parece válida. ¿Guardar igual?`)) return;
+    if (ed) {
+        const c = DB.correos.find(x => String(x.id) === ed); if (!c) return;
+        (c.historial = c.historial || []).push({ fecha: HOY(), accion: "EDICIÓN", detalle: `${c.correo} · ${[c.u1, c.u2].filter(Boolean).join(" / ")}${datos.clave !== c.clave ? " · CONTRASEÑA CAMBIADA" : ""}`, usuario });
+        Object.assign(c, datos);
+    } else {
+        const id = DB.correos.reduce((mx, x) => Math.max(mx, Number(x.id) < 1e6 ? Number(x.id) : 0), 0) + 1;
+        DB.correos.unshift(Object.assign({ id, estado: "ACTIVO", historial: [{ fecha: HOY(), accion: "ASIGNACIÓN", detalle: `ASIGNADO A ${[datos.u1, datos.u2].filter(Boolean).join(" / ")}`, usuario }] }, datos));
+    }
+    guardarDB(); limpiarFormCorreo(); renderCorreos();
+}
+function editarCorreo() {
+    const c = DB.correos.find(x => x.id === sel.cr); if (!c) return alert("Seleccione un correo.");
+    const sv = (k, v) => document.getElementById("cr-" + k).value = v || "";
+    ["f_sol", "dep", "sup", "csup", "u1", "c1", "ca1", "u2", "c2", "ca2", "correo", "clave", "f_act", "redir", "obs"].forEach(k => sv(k, c[k]));
+    sv("edit", c.id); document.getElementById("cr-cambiada").checked = claveCambiadaCr(c);
+    validarCorreoCampo(); ["cr-c1", "cr-c2"].forEach(id => validarCedulaCampo(document.getElementById(id)));
+    document.getElementById("cr-form-titulo").textContent = "✏️ EDITAR CORREO";
+    document.getElementById("cr-btn-guardar").textContent = "💾 Guardar Cambios";
+    document.getElementById("cr-btn-cancelar").classList.remove("hidden");
+}
+function reasignarCorreo() {
+    const c = DB.correos.find(x => x.id === sel.cr); if (!c) return alert("Seleccione un correo.");
+    const nom = (prompt(`Reasignar ${c.correo}\nActualmente: ${[c.u1, c.u2].filter(Boolean).join(" / ")}\n\nNombre completo de la NUEVA persona:`, "") || "").trim().toUpperCase(); if (!nom) return;
+    const ced = (prompt("Cédula de la nueva persona:", "") || "").trim();
+    if (ced && !cedulaValida(ced) && !confirm("La cédula no parece válida. ¿Continuar?")) return;
+    const cargo = (prompt("Cargo de la nueva persona:", c.ca1 || "") || "").trim().toUpperCase();
+    const clave = (prompt("Nueva contraseña inicial (cámbiela en Google Workspace):", "") || "").trim();
+    (c.historial = c.historial || []).push({ fecha: HOY(), accion: "REASIGNACIÓN", detalle: `DE ${[c.u1, c.u2].filter(Boolean).join(" / ")} (C.I. ${[c.c1, c.c2].filter(Boolean).join(" / ") || "—"}) A ${nom}`, usuario: userActivo ? userActivo.usuario : "" });
+    Object.assign(c, { u1: nom, c1: ced, ca1: cargo, u2: "", c2: "", ca2: "", f_act: HOY(), estado: "ACTIVO", clave_cambiada: false });
+    if (clave) c.clave = clave; delete c.desv;
+    guardarDB(); renderCorreos(); alert("Correo reasignado. Emita la nueva Acta de Entrega para que la firme.");
+}
+function marcarClaveCambiada() {
+    const c = DB.correos.find(x => x.id === sel.cr); if (!c) return alert("Seleccione un correo.");
+    c.clave_cambiada = true; (c.historial = c.historial || []).push({ fecha: HOY(), accion: "CLAVE CAMBIADA", detalle: "EL USUARIO CAMBIÓ LA CONTRASEÑA INICIAL", usuario: userActivo ? userActivo.usuario : "" });
+    guardarDB(); renderCorreos();
+}
+function desvincularCorreo() {
+    const c = DB.correos.find(x => x.id === sel.cr); if (!c) return alert("Seleccione un correo.");
+    if (c.estado === "DESVINCULADO") return alert("Este correo ya está desvinculado.");
+    const mot = (prompt(`Motivo de la desvinculación de ${c.correo} (${c.u1}):\nEj: salida de la empresa, cambio de cargo, cuenta suspendida`, "") || "").trim().toUpperCase(); if (!mot) return;
+    c.estado = "DESVINCULADO"; c.desv = { fecha: HOY(), motivo: mot, usuario: userActivo ? userActivo.usuario : "" };
+    (c.historial = c.historial || []).push({ fecha: HOY(), accion: "DESVINCULADO", detalle: mot, usuario: c.desv.usuario });
+    guardarDB(); renderCorreos();
+    if (confirm("Correo desvinculado. ¿Emitir el Acta de Baja ahora?")) pdfActaBajaCorreo();
+}
+function eliminarCorreo() { if (!sel.cr) return alert("Seleccione un correo."); if (confirm("¿Eliminar definitivamente este registro y su historial?\n(Para una salida de personal use mejor 🔗 Desvincular.)")) { DB.correos = DB.correos.filter(x => x.id !== sel.cr); sel.cr = null; guardarDB(); renderCorreos(); } }
+function verHistorialCorreo() {
+    const c = DB.correos.find(x => x.id === sel.cr); if (!c) return alert("Seleccione un correo.");
+    const h = (c.historial || []).slice().reverse();
+    document.getElementById("acc-hist-titulo").textContent = `🕘 HISTORIAL — ${c.correo}`;
+    document.getElementById("acc-hist-cuerpo").innerHTML = h.length ? `<table><thead><tr><th>Fecha</th><th>Acción</th><th>Detalle</th><th>Usuario</th></tr></thead><tbody>${h.map(x => `<tr style="cursor:default;"><td>${esc(x.fecha)}</td><td><b>${esc(x.accion)}</b></td><td style="text-align:left; white-space:normal;">${esc(x.detalle)}</td><td>${esc(x.usuario || "")}</td></tr>`).join("")}</tbody></table>` : `<p style="text-align:center; color:#64748b;">Este correo no tiene historial (se registró antes de esta mejora).</p>`;
+    document.getElementById("modal-acc-hist").classList.remove("hidden");
+}
+function verClaveCr(id, btn) {
+    const c = DB.correos.find(x => x.id === id); if (!c) return; const span = btn.parentNode.querySelector(".cr-clave");
+    const ocultar = () => { span.textContent = "••••••••"; span.dataset.vis = ""; btn.textContent = "👁"; };
+    if (span.dataset.vis === "1") return ocultar();
+    span.textContent = c.clave; span.dataset.vis = "1"; btn.textContent = "🙈"; setTimeout(() => { if (span.dataset.vis === "1") ocultar(); }, 15000);
 }
 function renderCorreos() {
     const q = document.getElementById("buscar-cr").value.trim().toUpperCase(), f = document.getElementById("filtro-cr").value, tb = document.getElementById("tbody-cr");
     tb.innerHTML = "";
-    DB.correos.filter(x => (f==="TODOS"||x.estado===f) && (!q||JSON.stringify(x).toUpperCase().includes(q))).forEach(c => {
-        const tr = document.createElement("tr"); if (c.id===sel.cr) tr.classList.add("selected"); if (c.estado==="DESVINCULADO") tr.classList.add("fila-gris");
-        tr.onclick = () => { sel.cr = c.id; renderCorreos(); };
-        tr.innerHTML = `<td>${esc(String(c.id).slice(-4))}</td><td>${esc(c.f_sol)}</td><td>${esc([c.u1,c.u2].filter(Boolean).join(" / "))}</td><td>${esc([c.c1,c.c2].filter(Boolean).join(" / "))}</td><td>${esc([c.ca1,c.ca2].filter(Boolean).join(" / "))}</td><td>${esc(c.correo)}</td><td>${esc(c.clave)}</td><td>${esc(c.f_act)}</td><td>${esc(c.estado)}</td>`;
+    const lista = DB.correos.filter(x => (f === "TODOS" || (f === "PENDIENTE" ? x.estado !== "DESVINCULADO" && !claveCambiadaCr(x) : x.estado === f)) && (!q || JSON.stringify(Object.assign({}, x, { clave: "" })).toUpperCase().includes(q)));
+    if (!lista.length) tb.innerHTML = `<tr><td colspan="10" style="color:#64748b;">Sin correos para mostrar</td></tr>`;
+    lista.forEach(c => {
+        const tr = document.createElement("tr"); if (c.id === sel.cr) tr.classList.add("selected"); if (c.estado === "DESVINCULADO") tr.classList.add("fila-gris");
+        tr.onclick = ev => { if (ev.target.closest("button")) return; sel.cr = c.id; renderCorreos(); };
+        tr.ondblclick = () => { sel.cr = c.id; verHistorialCorreo(); };
+        const ced = [c.c1, c.c2].filter(Boolean).map(x => cedulaValida(x) ? esc(x) : `<span style="color:#dc2626;" title="Cédula no válida">${esc(x)} ⚠</span>`).join(" / ");
+        const pend = c.estado !== "DESVINCULADO" && !claveCambiadaCr(c);
+        const estado = c.estado === "DESVINCULADO" ? `<b style="color:#6b7280;">DESVINCULADO</b>${c.desv ? `<br><small>${esc(c.desv.fecha)} · ${esc(c.desv.motivo)}</small>` : ""}` : `<b style="color:#16a34a;">ACTIVO</b>${pend ? `<br><small style="color:#ea580c; font-weight:bold;">⚠ CLAVE INICIAL SIN CAMBIAR</small>` : ""}`;
+        tr.innerHTML = `<td>${esc(String(c.id).slice(-4))}</td><td>${esc(c.f_sol)}</td><td>${esc(c.dep || "")}</td><td style="white-space:normal;">${esc([c.u1, c.u2].filter(Boolean).join(" / "))}</td><td>${ced}</td><td style="white-space:normal;">${esc([c.ca1, c.ca2].filter(Boolean).join(" / "))}</td><td><b>${esc(c.correo)}</b>${c.redir ? `<br><small>↪ ${esc(c.redir)}</small>` : ""}</td>
+            <td style="white-space:nowrap;"><span class="cr-clave" style="font-family:monospace;">••••••••</span> <button class="btn" style="background:#4b5563; padding:2px 6px; font-size:10px;" onclick="verClaveCr(${c.id}, this)">👁</button></td><td>${esc(c.f_act)}</td><td style="white-space:normal; min-width:130px;">${estado}</td>`;
         tb.appendChild(tr);
     });
+    const act = DB.correos.filter(c => c.estado !== "DESVINCULADO");
+    const chip = (t, bg, col) => `<span style="background:${bg}; color:${col}; padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">${t}</span>`;
+    document.getElementById("cr-resumen").innerHTML = chip(`${act.length} activos`, "#e5e7eb", "#111") + chip(`${act.filter(c => !claveCambiadaCr(c)).length} clave inicial sin cambiar`, "#ffedd5", "#9a3412") + chip(`${DB.correos.length - act.length} desvinculados`, "#f1f5f9", "#475569");
+    const uniq = arr => [...new Set(arr.filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("");
+    document.getElementById("cr-lista-dep").innerHTML = uniq(DB.correos.map(c => c.dep).concat((DB.equipos || []).map(e => e.area)));
+    document.getElementById("cr-lista-sup").innerHTML = uniq(DB.correos.map(c => c.sup));
+    document.getElementById("cr-lista-cargo").innerHTML = uniq(DB.correos.flatMap(c => [c.csup, c.ca1, c.ca2]));
+    if (!document.getElementById("cr-edit").value) { if (!document.getElementById("cr-f_sol").value) document.getElementById("cr-f_sol").value = HOY(); if (!document.getElementById("cr-f_act").value) document.getElementById("cr-f_act").value = HOY(); }
 }
-function desvincularCorreo() { const c = DB.correos.find(x=>x.id===sel.cr); if(!c) return alert("Seleccione un correo."); c.estado="DESVINCULADO"; guardarDB(); renderCorreos(); }
-function eliminarCorreo() { if(!sel.cr) return alert("Seleccione un correo."); if(confirm("¿Eliminar registro?")) { DB.correos=DB.correos.filter(x=>x.id!==sel.cr); guardarDB(); renderCorreos(); } }
+function pdfActaBajaCorreo() {
+    const c = DB.correos.find(x => x.id === sel.cr); if (!c) return alert("Seleccione un correo.");
+    if (c.estado !== "DESVINCULADO" && !confirm("Este correo sigue ACTIVO. ¿Emitir igual el Acta de Baja?")) return;
+    const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+    dibujarHeaderPDF(doc, "ACTA DE BAJA / DESVINCULACIÓN DE CORREO INSTITUCIONAL", true, "REG-B-TIC-006", "1");
+    const usuarios = [c.u1, c.u2].filter(Boolean).join(" / "), ceds = [c.c1, c.c2].filter(Boolean).join(" / "), ancho = doc.internal.pageSize.getWidth() - 60;
+    const gris = { fillColor: [219, 219, 219], fontStyle: "bold", halign: "center" }, b = t => ({ content: t, styles: { fontStyle: "bold" } });
+    doc.autoTable({ startY: 96, margin: { left: 30, right: 30 }, theme: "grid", styles: { fontSize: 8.5, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.6, cellPadding: 4 },
+        body: [[{ content: "DATOS DE LA CUENTA", colSpan: 2, styles: gris }],
+            [{ content: "CORREO INSTITUCIONAL:", styles: { fontStyle: "bold", cellWidth: 210 } }, { content: c.correo || "", styles: { cellWidth: ancho - 210 } }],
+            [b("USUARIO(S):"), usuarios], [b("NÚMERO DE IDENTIFICACIÓN:"), ceds], [b("CARGO:"), [c.ca1, c.ca2].filter(Boolean).join(" / ")], [b("DEPARTAMENTO/ÁREA:"), c.dep || ""],
+            [b("FECHA DE ACTIVACIÓN:"), c.f_act || ""],
+            [{ content: "DESVINCULACIÓN", colSpan: 2, styles: gris }],
+            [b("FECHA DE BAJA:"), (c.desv && c.desv.fecha) || HOY()], [b("MOTIVO:"), (c.desv && c.desv.motivo) || ""],
+            [b("ACCIONES REALIZADAS:"), "☐ Contraseña cambiada   ☐ Sesiones cerradas en todos los dispositivos   ☐ Información respaldada\n☐ Correo redirigido a: " + (c.redir || "______________________") + "   ☐ Cuenta suspendida / eliminada"]] });
+    doc.autoTable({ startY: doc.lastAutoTable.finalY + 10, margin: { left: 30, right: 30 }, theme: "grid", styles: { fontSize: 8.5, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.6, cellPadding: 6 },
+        body: [[{ content: "CONSTANCIA", styles: gris }], [`Se deja constancia de que la cuenta de correo electrónico institucional ${c.correo}, asignada a ${usuarios} (C.I. ${ceds || "—"}), ha sido desvinculada del usuario. La información contenida en la cuenta es propiedad de TRANSTUNDAYME S.A. y queda bajo custodia del Departamento de Infraestructura Tecnológica.`]] });
+    const y = doc.lastAutoTable.finalY + 45; doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+    doc.text("___________________________\nJENNIFER MARCA\nTÉCNICO IT", 110, y, { align: "center" });
+    doc.text(`___________________________\n${c.u1 || ""}\nUSUARIO SALIENTE`, 306, y, { align: "center" });
+    doc.text(`___________________________\n${c.sup || "GERENCIA"}\nAUTORIZA`, 500, y, { align: "center" });
+    doc.save(`Acta_Baja_Correo_${(c.correo || "correo").split("@")[0]}.pdf`);
+}
+function excelCorreos() {
+    const conClaves = confirm("¿Incluir las CONTRASEÑAS en el Excel?\n\nAceptar = con contraseñas (guárdelo en un lugar seguro).\nCancelar = sin contraseñas.");
+    const filas = DB.correos.map(c => { const f = { ID: c.id, F_SOLICITUD: c.f_sol, DEPARTAMENTO: c.dep, SUPERVISOR: c.sup, USUARIO_1: c.u1, CEDULA_1: c.c1, CARGO_1: c.ca1, USUARIO_2: c.u2, CEDULA_2: c.c2, CARGO_2: c.ca2, CORREO: c.correo }; if (conClaves) f.CONTRASEÑA = c.clave; return Object.assign(f, { CLAVE_INICIAL_CAMBIADA: c.clave_cambiada ? "SI" : "NO", ACTIVACION: c.f_act, REDIRIGIR_A: c.redir || "", ESTADO: c.estado, FECHA_BAJA: c.desv ? c.desv.fecha : "", MOTIVO_BAJA: c.desv ? c.desv.motivo : "", OBSERVACIONES: c.obs || "" }); });
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), "CORREOS"); XLSX.writeFile(wb, conClaves ? "Control_Correos_TIC_CON_CLAVES.xlsx" : "Control_Correos_TIC.xlsx");
+}
+
 
 function pdfActaCorreo() {
     const c = DB.correos.find(x => x.id === sel.cr);
@@ -2586,7 +2744,7 @@ function pdfActaCorreo() {
             [{ content: "CONTRASEÑA INICIAL:", styles: { fontStyle: "bold" } }, c.clave || ""],
             [{ content: "FECHA DE ACTIVACIÓN:", styles: { fontStyle: "bold" } }, c.f_act || ""],
             [{ content: "OBSERVACIONES:", styles: { fontStyle: "bold" } }, c.obs || ""],
-            [{ content: "CORREO A REDIRECCIONAR (SI APLICA):", styles: { fontStyle: "bold" } }, ""]
+            [{ content: "CORREO A REDIRECCIONAR (SI APLICA):", styles: { fontStyle: "bold" } }, c.redir || ""]
         ]
     });
 
@@ -2617,7 +2775,6 @@ function pdfActaCorreo() {
     doc.save(`Acta_Correo_${c.u1 || "usuario"}.pdf`);
 }
 
-function excelCorreos() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.correos), "CORREOS"); XLSX.writeFile(wb, "Control_Correos_TIC.xlsx"); }
 
 // ==================== 6. INSPECCIÓN MUTA ====================
 // Cada tipo de equipo tiene su propia lista de puntos a revisar
