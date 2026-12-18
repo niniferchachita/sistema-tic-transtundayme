@@ -2,6 +2,11 @@ name = "sistema-tic-api"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
+# La página del sistema (index.html, salud.js, img/...) se publica desde la carpeta del proyecto.
+# Lo que no se debe publicar está en el archivo .assetsignore de esa carpeta.
+[assets]
+directory = "../"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "sistema_tic_db"
