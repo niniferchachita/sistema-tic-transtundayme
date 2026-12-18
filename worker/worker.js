@@ -5,10 +5,13 @@
 //   GET  /api/solicitudes?estado=X   -> solicitudes de mantenimiento
 //   POST /api/solicitudes            -> nueva solicitud (formulario del QR)
 //   PATCH /api/solicitudes/:id       -> cambia el estado de una solicitud
+//   GET  /api/cctv-img               -> imágenes de Cámaras CCTV (planos/croquis y fotos de vista)
+//   PUT  /api/cctv-img/:id           -> guarda una imagen { nombre, data }
+//   DELETE /api/cctv-img/:id         -> borra una imagen
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PUT, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, X-Forzar",
 };
 const json = (obj, status = 200) =>
@@ -17,6 +20,8 @@ const json = (obj, status = 200) =>
 // Las fotos de cada equipo se guardan aparte (tabla fotos_equipo) para no reenviarlas en cada guardado
 async function asegurarTablas(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS fotos_equipo (id TEXT PRIMARY KEY, fotos TEXT NOT NULL)").run();
+  // Planos (croquis) y fotos de las cámaras: aparte, para no reenviarlos en cada guardado
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS imagenes_cctv (id TEXT PRIMARY KEY, nombre TEXT, data TEXT NOT NULL, actualizado_en TEXT)").run();
 }
 
 async function leerEstado(env) {
@@ -115,6 +120,23 @@ export default {
       if (m && req.method === "PATCH") {
         const { estado } = await req.json();
         await env.DB.prepare("UPDATE solicitudes_mantenimiento SET estado = ?1 WHERE id = ?2").bind(String(estado || "ATENDIDA"), Number(m[1])).run();
+        return json({ ok: true });
+      }
+      if (p === "/api/cctv-img" && req.method === "GET") {
+        const { results } = await env.DB.prepare("SELECT id, nombre, data, actualizado_en FROM imagenes_cctv").all();
+        return json(results);
+      }
+      const mi = p.match(/^\/api\/cctv-img\/([A-Za-z0-9_\-]{1,80})$/);
+      if (mi && req.method === "PUT") {
+        const b = await req.json();
+        if (!b || typeof b.data !== "string" || !b.data.startsWith("data:image/")) return json({ error: "Imagen inválida" }, 400);
+        if (b.data.length > 1900000) return json({ error: "La imagen es demasiado grande" }, 413);
+        await env.DB.prepare("INSERT OR REPLACE INTO imagenes_cctv (id, nombre, data, actualizado_en) VALUES (?1, ?2, ?3, ?4)")
+          .bind(mi[1], String(b.nombre || ""), b.data, new Date().toISOString()).run();
+        return json({ ok: true });
+      }
+      if (mi && req.method === "DELETE") {
+        await env.DB.prepare("DELETE FROM imagenes_cctv WHERE id = ?1").bind(mi[1]).run();
         return json({ ok: true });
       }
       if (p === "" || p === "/") return json({ ok: true, servicio: "Sistema TIC TRANSTUNDAYME" });

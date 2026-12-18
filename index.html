@@ -82,7 +82,13 @@
         .modal-box h3 { margin: 0 0 10px; font-size: 14px; color: #1c1c1c; text-align: center; }
         .muta-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px; margin-top: 5px; }
         .muta-row { display: flex; gap: 6px; margin-top: 3px; }
-        .canvas-wrap { border: 1px solid #cbd5e1; overflow: auto; max-height: 540px; background: #fff; text-align: center; }
+        .canvas-wrap { border: 1px solid #cbd5e1; overflow: auto; max-height: calc(100vh - 300px); min-height: 320px; background: #fff; text-align: left; }
+        .canvas-wrap canvas { display: block; }
+        .cam-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+        .cam-tab { border: 1px solid #cbd5e1; background: #fff; padding: 7px 14px; border-radius: 7px; cursor: pointer; font-weight: bold; font-size: 12px; }
+        .cam-tab.activo { background: #1c1c1c; color: #fff; border-color: #1c1c1c; box-shadow: inset 0 -3px 0 #e63c2c; }
+        .cam-leyenda { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 11px; font-weight: bold; margin-bottom: 6px; }
+        .cam-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1px solid #1c1c1c; }
 
         /* VISTA PÚBLICA DE SOLICITUD DE USUARIOS */
         #vista-solicitud-usuario { max-width: 520px; margin: 24px auto; background: #fff; border: 2px solid #1c1c1c; border-radius: 10px; padding: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
@@ -575,37 +581,104 @@
         <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>📹 CONTROL Y POSICIONAMIENTO DE CÁMARAS CCTV</b></div>
         <div class="layout-modulo">
             <div class="panel-form">
-                <h3>CÁMARAS EN INVENTARIO</h3>
-                <div style="max-height:160px; overflow-y:auto; margin-bottom:8px;">
+                <h3>CÁMARAS EN INVENTARIO (<span id="cam-total">0</span>)</h3>
+                <input type="text" id="cam-buscar" placeholder="🔍 Buscar cámara, ubicación, IP..." oninput="renderCamaras()" style="margin-bottom:6px;">
+                <div style="max-height:190px; overflow-y:auto; margin-bottom:8px;">
                     <table>
-                        <thead><tr><th>N° Equipo</th><th>Modelo</th><th>Estado</th></tr></thead>
+                        <thead><tr><th></th><th>N° Equipo</th><th>Ubicación</th><th>Estado</th></tr></thead>
                         <tbody id="tbody-cam"></tbody>
                     </table>
                 </div>
-                <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px;">
-                    <button class="btn" style="background:#ea580c; flex:1;" onclick="quitarPinCamara()">📍 Quitar Pin</button>
-                    <button class="btn" style="background:#dc2626; flex:1;" onclick="eliminarCamara()">❌ Eliminar</button>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:8px;">
+                    <button class="btn" style="background:#1c1c1c; justify-content:center;" onclick="verFichaCamara(sel.cam)">🔍 Ver Ficha</button>
+                    <button class="btn" style="background:#ea580c; justify-content:center;" onclick="editarCamara()">✏️ Editar</button>
+                    <button class="btn" style="background:#4b5563; justify-content:center;" onclick="quitarPinCamara()">📍 Quitar Pin</button>
+                    <button class="btn" style="background:#dc2626; justify-content:center;" onclick="eliminarCamara()">❌ Eliminar</button>
                 </div>
-                <label>Cargar Imagen del Croquis / Plano:</label>
-                <input type="file" accept="image/*" onchange="cargarPlanoCCTV(event)">
                 <hr>
-                <h3>🆕 INVENTARIAR CÁMARA</h3>
-                <label>N° Equipo *</label><input type="text" id="cam-num" placeholder="TT0038">
-                <label>Modelo *</label><input type="text" id="cam-mod" placeholder="DOMO IP 4MP">
-                <label>Nombre en NVR</label><input type="text" id="cam-nvr">
-                <label>Ubicación Física</label><input type="text" id="cam-ubi">
-                <button class="btn btn-full" style="background:#16a34a;" onclick="guardarCamara()">💾 Registrar Cámara</button>
-                <button class="btn btn-full" style="background:#1c1c1c;" onclick="pdfCamaras()">🖨️ Generar Reporte PDF</button>
+                <h3 id="cam-form-titulo">🆕 INVENTARIAR CÁMARA</h3>
+                <input type="hidden" id="cam-edit">
+                <label>Equipo del Inventario (Gestión de Equipos)</label>
+                <select id="cam-eq" onchange="elegirEquipoCamara()"></select>
+                <label>N° Equipo *</label><input type="text" id="cam-num" placeholder="TT0101">
+                <label>Marca / Modelo *</label><input type="text" id="cam-mod" placeholder="EZVIZ DOMO IP 4MP">
+                <div style="display:flex; gap:6px;">
+                    <div style="flex:2;"><label>NVR / Grabador</label><input type="text" id="cam-nvr" list="cam-lista-nvr" placeholder="CT005"><datalist id="cam-lista-nvr"></datalist></div>
+                    <div style="flex:1;"><label>Canal</label><input type="text" id="cam-canal" placeholder="D1"></div>
+                </div>
+                <label>Dirección IP</label><input type="text" id="cam-ip" placeholder="192.168.1.64">
+                <label>Ubicación Física</label><input type="text" id="cam-ubi" placeholder="INGRESO PRINCIPAL OFICINAS">
+                <div style="display:flex; gap:6px;">
+                    <div style="flex:1;"><label>Plano</label><select id="cam-plano"></select></div>
+                    <div style="flex:1;"><label>Estado</label><select id="cam-estado"><option>OPERATIVO</option><option>CON FALLA</option><option>SIN SEÑAL</option><option>DAÑADA</option><option>BAJA</option></select></div>
+                </div>
+                <label>Fecha de Instalación (DD/MM/AAAA)</label><input type="text" id="cam-fecha-inst">
+                <label>Acceso (de Control de Accesos)</label><select id="cam-acceso"></select>
+                <label>Foto de lo que ve la cámara</label><input type="file" id="cam-foto" accept="image/*">
+                <button class="btn btn-full" style="background:#16a34a;" id="cam-btn-guardar" onclick="guardarCamara()">💾 Registrar Cámara</button>
+                <button class="btn btn-full" style="background:#6b7280;" onclick="limpiarFormCamara()">✖ Limpiar / Cancelar</button>
+                <hr>
+                <button class="btn btn-full" style="background:#1c1c1c;" onclick="pdfCamaras()">🖨️ Reporte CCTV (Planos + Inventario)</button>
             </div>
             <div class="panel-tabla">
-                <div style="font-size:12px; margin-bottom:6px; color:#1c1c1c; font-weight:bold;">💡 Selecciona una cámara a la izquierda y haz clic en el plano para posicionarla. Doble clic sobre un pin muestra su ficha.</div>
-                <div class="canvas-wrap"><canvas id="canvas-cctv" width="820" height="500"></canvas></div>
+                <div class="cam-tabs">
+                    <button id="cam-tab-plano" class="cam-tab activo" onclick="camVerPestana('plano')">🗺️ Plano</button>
+                    <button id="cam-tab-rev" class="cam-tab" onclick="camVerPestana('rev')">✅ Revisión Mensual</button>
+                </div>
+                <div id="cam-vista-plano">
+                    <div class="search-bar" style="gap:5px;">
+                        <b>Plano:</b><select id="cam-plano-actual" style="width:auto; min-width:170px;" onchange="cambiarPlanoActual(this.value)"></select>
+                        <button class="btn" style="background:#16a34a;" onclick="nuevoPlanoCCTV()">➕ Nuevo</button>
+                        <button class="btn" style="background:#3a3a3a;" onclick="cambiarImagenPlano()">🖼️ Imagen</button>
+                        <button class="btn" style="background:#3a3a3a;" onclick="renombrarPlano()">✏️ Nombre</button>
+                        <button class="btn" style="background:#dc2626;" onclick="eliminarPlano()">🗑️</button>
+                        <span style="margin-left:auto; display:flex; gap:4px; align-items:center;">
+                            <button class="btn" style="background:#4b5563;" onclick="zoomCCTV(-1)">➖</button>
+                            <b id="cam-zoom-txt" style="font-size:11px; min-width:38px; text-align:center;">100%</b>
+                            <button class="btn" style="background:#4b5563;" onclick="zoomCCTV(1)">➕</button>
+                            <button class="btn" style="background:#4b5563;" onclick="zoomCCTV(0)">⤢ Ajustar</button>
+                        </span>
+                        <input type="file" id="cam-plano-file" accept="image/*" class="hidden" onchange="subirImagenPlano(event)">
+                    </div>
+                    <div class="cam-leyenda">
+                        <span><i style="background:#16a34a"></i>Operativo</span><span><i style="background:#f59e0b"></i>Con falla</span><span><i style="background:#dc2626"></i>Sin señal / Dañada</span><span><i style="background:#9ca3af"></i>Baja</span>
+                        <span style="margin-left:auto; color:#475569;">💡 Seleccione una cámara y haga clic en el plano para ubicarla. Arrastre un pin para moverlo. Doble clic: ver ficha.</span>
+                    </div>
+                    <div class="canvas-wrap" id="cam-canvas-wrap"><canvas id="canvas-cctv" width="820" height="500"></canvas></div>
+                </div>
+                <div id="cam-vista-rev" class="hidden">
+                    <div class="search-bar">
+                        <b>Mes/Año:</b>
+                        <select id="rev-mes" style="width:65px;" onchange="renderRevisionCCTV()"><option>01</option><option>02</option><option>03</option><option>04</option><option>05</option><option>06</option><option>07</option><option>08</option><option>09</option><option>10</option><option>11</option><option>12</option></select>
+                        <select id="rev-anio" style="width:75px;" onchange="renderRevisionCCTV()"><option>2025</option><option>2026</option><option>2027</option><option>2028</option></select>
+                        <span style="margin-left:auto; display:flex; gap:6px;">
+                            <button class="btn" style="background:#16a34a;" onclick="guardarRevisionCCTV()">💾 Guardar Revisión</button>
+                            <button class="btn" style="background:#b8261a;" onclick="pdfRevisionCCTV()">📕 PDF de la Revisión</button>
+                        </span>
+                    </div>
+                    <div style="font-size:11.5px; color:#475569; margin-bottom:6px;">Marque lo que está correcto en cada cámara. Lo que quede sin marcar sale como observación en el reporte.</div>
+                    <div style="overflow:auto; max-height:calc(100vh - 330px);">
+                        <table>
+                            <thead><tr><th>N° Equipo</th><th>Ubicación</th><th>Grabando</th><th>Imagen nítida</th><th>Hora correcta</th><th>Ángulo correcto</th><th>Observación</th><th>Revisado</th></tr></thead>
+                            <tbody id="tbody-rev-cam"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
 <!-- ==================== MODALES ==================== -->
+<div id="modal-ficha-cam" class="modal-bg hidden"><div class="modal-box" style="width:520px;">
+    <h3>📹 FICHA TÉCNICA CCTV</h3>
+    <div id="ficha-cam-cuerpo"></div>
+    <div style="display:flex; gap:6px; margin-top:10px;">
+        <button class="btn" style="background:#ea580c; flex:1; justify-content:center;" onclick="cerrarModales(); editarCamara();">✏️ Editar</button>
+        <button class="btn" style="background:#6b7280; flex:1; justify-content:center;" onclick="cerrarModales()">Cerrar</button>
+    </div>
+</div></div>
+
 <div id="modal-encabezado" class="modal-bg hidden"><div class="modal-box">
     <h3>DATOS DEL DOCUMENTO OFICIAL</h3>
     <label>Código:</label><input type="text" id="enc-codigo">
@@ -696,7 +769,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const DB_BASE = () => ({
     formato: { codigo: "REG-B-TIC-006", sgcs: "6.1", revision: "1", fecha: "20/06/2026" },
     usuarios: [{ usuario: "admin", contrasena: "transtundayme2026", rol: "ADMINISTRADOR" }],
-    equipos: [], software: [], mantenimientos: [], solicitudes_mant: [], suministros: [], egresos: [], correos: [], inspecciones: [], accesos: [], camaras: [], pines: {}
+    equipos: [], software: [], mantenimientos: [], solicitudes_mant: [], suministros: [], egresos: [], correos: [], inspecciones: [], accesos: [], camaras: [], pines: {}, planos: [], revisiones_cctv: []
 });
 // Completa lo que falte (listas vacías, encabezado, usuario admin) para que un respaldo incompleto no rompa el sistema
 function normalizarDB(obj) {
@@ -1288,7 +1361,7 @@ function abrirModulo(mod) {
     if (mod==="correos") renderCorreos();
     if (mod==="inspeccion") { document.getElementById("insp-fecha").value = HOY(); renderInspecciones(); }
     if (mod==="accesos") renderAccesos();
-    if (mod==="camaras") { renderCamaras(); redibujarMapaCCTV(); }
+    if (mod==="camaras") { iniciarCamaras(); }
 }
 function poblarSelectsEquipos() {
     const activos = DB.equipos.filter(x => x.estado !== "BAJA");
@@ -1299,10 +1372,12 @@ function poblarSelectsEquipos() {
     const sums = DB.suministros.filter(s => s.stock > 0);
     document.getElementById("mt-suministro").innerHTML = `<option value="">-- Ninguno --</option>` + sums.map(s => `<option value="${esc(s.nombre)}">${esc(s.nombre)} (Stock: ${esc(s.stock)})</option>`).join("");
 }
-function exportarRespaldoJSON() {
+async function exportarRespaldoJSON() {
     // Se anota en la nube la fecha del respaldo (así lo saben todos los computadores)
     DB.ultimo_respaldo = { fecha: new Date().toISOString(), usuario: userActivo ? userActivo.usuario : "" };
-    const blob = new Blob([JSON.stringify(DB, null, 2)], { type: "application/json" });
+    // También van los planos y fotos de Cámaras CCTV, que se guardan aparte
+    try { await cargarImagenesCCTV(true); } catch (e) {}
+    const blob = new Blob([JSON.stringify(Object.assign({}, DB, { _imagenes_cctv: IMG_CCTV }), null, 2)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Respaldo_TIC_${HOY().replace(/\//g,'-')}.json`; a.click();
     guardarDB();
     document.getElementById("aviso-respaldo")?.remove();
@@ -1324,7 +1399,7 @@ function revisarAvisoRespaldo() {
 function importarRespaldoJSON(e) {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = ev => {
+    r.onload = async ev => {
         try {
             const parsed = JSON.parse(ev.target.result);
             if (parsed.archivos_visuales) {
@@ -1337,8 +1412,10 @@ function importarRespaldoJSON(e) {
             }
             const conteo = k => Array.isArray(parsed[k]) ? parsed[k].length : 0;
             if (!confirm(`Se reemplazarán TODOS los datos actuales por el respaldo (${conteo("equipos")} equipos, ${conteo("mantenimientos")} mantenimientos, ${conteo("correos")} correos). ¿Continuar?`)) return;
+            const imgs = parsed._imagenes_cctv; delete parsed._imagenes_cctv;
             DB = normalizarDB(parsed);
             guardarDB();
+            if (imgs && typeof imgs === "object") { for (const [id, data] of Object.entries(imgs)) { try { await guardarImagenCCTV(id, "", data); } catch (e) {} } }
             alert("Respaldo restaurado con éxito.");
             location.reload();
         } catch {
@@ -2225,66 +2302,370 @@ function revocarAcceso() { if(!sel.acc) return alert("Seleccione un acceso."); i
 function excelAccesos() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.accesos), "ACCESOS"); XLSX.writeFile(wb, "Matriz_Accesos_TIC.xlsx"); }
 
 // ==================== 8. CÁMARAS CCTV ====================
-function guardarCamara() {
-    const num = document.getElementById("cam-num").value.trim().toUpperCase(), mod = document.getElementById("cam-mod").value.trim().toUpperCase();
-    if (!num || !mod) return alert("N° Equipo y Modelo son obligatorios.");
-    const ex = DB.camaras.find(c => c.num === num);
-    const obj = { num, mod, nvr:document.getElementById("cam-nvr").value.trim(), ubi:document.getElementById("cam-ubi").value.trim(), estado:"OPERATIVO" };
+// Planos (croquis) y fotos de vista se guardan en la nube aparte (tabla imagenes_cctv del Worker),
+// para que se vean en todos los computadores y no llenen la memoria del navegador.
+const ESTADOS_CAM = { "OPERATIVO": "#16a34a", "CON FALLA": "#f59e0b", "SIN SEÑAL": "#dc2626", "DAÑADA": "#dc2626", "BAJA": "#9ca3af" };
+const colorCam = est => ESTADOS_CAM[est] || "#16a34a";
+let IMG_CCTV = {}, _imgCCTVCargadas = false, planoActual = null, zoomCam = 1, _imgPlanoObj = null;
+const idImgPlano = id => "plano-" + String(id).replace(/[^A-Za-z0-9_-]/g, "_");
+const idImgVista = num => "vista-" + String(num).replace(/[^A-Za-z0-9_-]/g, "_");
+
+async function cargarImagenesCCTV(forzar) {
+    if (_imgCCTVCargadas && !forzar) return;
+    if (nubeActiva) {
+        try { const lista = (await api("/api/cctv-img")) || []; IMG_CCTV = {}; lista.forEach(x => { IMG_CCTV[x.id] = x.data; }); _imgCCTVCargadas = true; } catch (e) {}
+    } else {
+        try { IMG_CCTV = JSON.parse(localStorage.getItem("tic_img_cctv") || "{}"); } catch (e) { IMG_CCTV = {}; } _imgCCTVCargadas = true;
+    }
+}
+async function guardarImagenCCTV(id, nombre, data) {
+    IMG_CCTV[id] = data;
+    if (nubeActiva) await api("/api/cctv-img/" + id, "PUT", { nombre, data });
+    else localStorage.setItem("tic_img_cctv", JSON.stringify(IMG_CCTV));
+}
+async function borrarImagenCCTV(id) {
+    delete IMG_CCTV[id];
+    if (nubeActiva) { try { await api("/api/cctv-img/" + id, "DELETE"); } catch (e) {} }
+    else { try { localStorage.setItem("tic_img_cctv", JSON.stringify(IMG_CCTV)); } catch (e) {} }
+}
+
+// Al abrir el apartado: carga imágenes, recupera el croquis viejo de este navegador y ubica los pines sin plano
+async function iniciarCamaras() {
+    if (!Array.isArray(DB.planos)) DB.planos = [];
+    if (!Array.isArray(DB.revisiones_cctv)) DB.revisiones_cctv = [];
+    renderCamaras(); poblarFormCamaras(); redibujarMapaCCTV();
+    await cargarImagenesCCTV();
+    let cambio = false;
+    // Croquis que antes se guardaba solo en este navegador: se sube a la nube como "PLANO PRINCIPAL"
+    let viejo = null; try { viejo = localStorage.getItem("tic_plano_cctv"); } catch (e) {}
+    if (!DB.planos.length && viejo) {
+        const pl = { id: "principal", nombre: "PLANO PRINCIPAL" };
+        try { await guardarImagenCCTV(idImgPlano(pl.id), pl.nombre, viejo); DB.planos.push(pl); cambio = true; try { localStorage.removeItem("tic_plano_cctv"); } catch (e) {} } catch (e) {}
+    }
+    if (DB.planos.length) {
+        Object.values(DB.pines).forEach(p => { if (p && !p.plano) { p.plano = DB.planos[0].id; cambio = true; } });
+        DB.camaras.forEach(c => { if (!c.plano) { c.plano = (DB.pines[c.num] && DB.pines[c.num].plano) || DB.planos[0].id; cambio = true; } });
+    }
+    if (!planoActual || !DB.planos.some(p => p.id === planoActual)) planoActual = DB.planos.length ? DB.planos[0].id : null;
+    if (cambio) guardarDB();
+    poblarFormCamaras(); renderCamaras(); redibujarMapaCCTV(true);
+}
+
+function poblarFormCamaras() {
+    // Equipos del inventario que son cámaras
+    const esCam = e => /C[AÁ]MARA|DOMO|PTZ|\bBALA\b|CCTV|WEBCAM/i.test(e.detalle || "") && !/MICRO/i.test(e.detalle || "");
+    const eqs = (DB.equipos || []).filter(esCam);
+    const selEq = document.getElementById("cam-eq"), v = selEq.value;
+    selEq.innerHTML = `<option value="">— Escribir los datos a mano —</option>` + eqs.map(e => `<option value="${esc(e.id)}">${esc(e.numero_equipo)} | ${esc(e.detalle)} ${esc(e.marca || "")}</option>`).join("");
+    selEq.value = v;
+    // NVR del inventario + los ya usados
+    const nvrs = new Set((DB.equipos || []).filter(e => /NVR|DVR|GRABADOR/i.test(e.detalle || "")).map(e => e.numero_equipo));
+    DB.camaras.forEach(c => c.nvr && nvrs.add(c.nvr));
+    document.getElementById("cam-lista-nvr").innerHTML = [...nvrs].map(n => `<option value="${esc(n)}">`).join("");
+    // Planos
+    const opPl = DB.planos.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join("");
+    const sp = document.getElementById("cam-plano"), vp = sp.value;
+    sp.innerHTML = opPl || `<option value="">(sin planos)</option>`; if (vp) sp.value = vp; else if (planoActual) sp.value = planoActual;
+    const spa = document.getElementById("cam-plano-actual");
+    spa.innerHTML = opPl || `<option value="">(Cree un plano con ➕ Nuevo)</option>`; spa.value = planoActual || "";
+    // Accesos
+    const sa = document.getElementById("cam-acceso"), va = sa.value;
+    sa.innerHTML = `<option value="">— Ninguno —</option>` + (DB.accesos || []).map(a => `<option value="${esc(a.id)}">${esc(a.recurso)} — ${esc(a.user)}</option>`).join("");
+    sa.value = va;
+}
+function elegirEquipoCamara() {
+    const eq = (DB.equipos || []).find(e => String(e.id) === document.getElementById("cam-eq").value);
+    if (!eq) return;
+    document.getElementById("cam-num").value = eq.numero_equipo || "";
+    document.getElementById("cam-mod").value = [eq.marca, eq.modelo].filter(Boolean).join(" ") || eq.detalle || "";
+    if (!document.getElementById("cam-fecha-inst").value) document.getElementById("cam-fecha-inst").value = eq.fecha_entrega || "";
+    if (eq.estado === "BAJA") document.getElementById("cam-estado").value = "BAJA";
+}
+function limpiarFormCamara() {
+    ["cam-edit","cam-num","cam-mod","cam-nvr","cam-canal","cam-ip","cam-ubi","cam-fecha-inst","cam-eq","cam-acceso"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("cam-foto").value = ""; document.getElementById("cam-estado").value = "OPERATIVO";
+    document.getElementById("cam-num").readOnly = false;
+    if (planoActual) document.getElementById("cam-plano").value = planoActual;
+    document.getElementById("cam-form-titulo").textContent = "🆕 INVENTARIAR CÁMARA";
+    document.getElementById("cam-btn-guardar").textContent = "💾 Registrar Cámara";
+}
+async function guardarCamara() {
+    const gv = id => document.getElementById(id).value.trim();
+    const num = gv("cam-num").toUpperCase(), mod = gv("cam-mod").toUpperCase(), editando = gv("cam-edit");
+    if (!num || !mod) return alert("N° Equipo y Marca / Modelo son obligatorios.");
+    if (!editando && DB.camaras.some(c => c.num === num)) return alert(`La cámara ${num} ya está registrada. Selecciónela y use ✏️ Editar.`);
+    const ex = editando ? DB.camaras.find(c => c.num === editando) : null;
+    const obj = {
+        num, mod, nvr: gv("cam-nvr").toUpperCase(), canal: gv("cam-canal").toUpperCase(), ip: gv("cam-ip"), ubi: gv("cam-ubi").toUpperCase(),
+        plano: gv("cam-plano") || (ex && ex.plano) || planoActual || "", estado: gv("cam-estado") || "OPERATIVO", fecha_inst: gv("cam-fecha-inst"),
+        acceso_id: gv("cam-acceso"), equipo_id: gv("cam-eq"), ult_rev: ex ? ex.ult_rev || "" : "", tiene_foto: ex ? !!ex.tiene_foto : false
+    };
+    const f = document.getElementById("cam-foto").files[0];
+    if (f) {
+        try {
+            const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = ev => res(ev.target.result); r.onerror = rej; r.readAsDataURL(f); });
+            await guardarImagenCCTV(idImgVista(num), "VISTA " + num, await comprimirImagen(data, 1000, 0.75));
+            obj.tiene_foto = true;
+        } catch (e) { alert("No se pudo subir la foto de la vista: " + (e.message || e)); }
+    }
+    // El pin pasa al plano elegido si la cámara cambió de plano
+    if (DB.pines[num] && obj.plano && DB.pines[num].plano !== obj.plano) delete DB.pines[num];
     if (ex) Object.assign(ex, obj); else DB.camaras.unshift(obj);
-    guardarDB(); ["cam-num","cam-mod","cam-nvr","cam-ubi"].forEach(id=>document.getElementById(id).value=""); renderCamaras();
+    sel.cam = num; guardarDB(); limpiarFormCamara(); poblarFormCamaras(); renderCamaras(); redibujarMapaCCTV();
+}
+function editarCamara() {
+    const c = DB.camaras.find(k => k.num === sel.cam); if (!c) return alert("Seleccione una cámara de la lista.");
+    const sv = (id, v) => document.getElementById(id).value = v || "";
+    sv("cam-edit", c.num); sv("cam-num", c.num); sv("cam-mod", c.mod); sv("cam-nvr", c.nvr); sv("cam-canal", c.canal); sv("cam-ip", c.ip); sv("cam-ubi", c.ubi);
+    sv("cam-fecha-inst", c.fecha_inst); sv("cam-eq", c.equipo_id); sv("cam-acceso", c.acceso_id);
+    document.getElementById("cam-plano").value = c.plano || planoActual || "";
+    document.getElementById("cam-estado").value = c.estado || "OPERATIVO";
+    document.getElementById("cam-num").readOnly = true; document.getElementById("cam-foto").value = "";
+    document.getElementById("cam-form-titulo").textContent = "✏️ EDITAR CÁMARA " + c.num;
+    document.getElementById("cam-btn-guardar").textContent = "💾 Guardar Cambios";
+    document.getElementById("cam-form-titulo").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function renderCamaras() {
     const tb = document.getElementById("tbody-cam"); tb.innerHTML = "";
-    DB.camaras.forEach(c => {
-        const tr = document.createElement("tr"); if (c.num===sel.cam) tr.classList.add("selected");
-        tr.onclick = () => { sel.cam = c.num; renderCamaras(); };
-        tr.innerHTML = `<td><b>${esc(c.num)}</b></td><td>${esc(c.mod)}</td><td>${esc(c.estado)}</td>`;
+    const q = (document.getElementById("cam-buscar")?.value || "").trim().toUpperCase();
+    document.getElementById("cam-total").textContent = DB.camaras.length;
+    const lista = DB.camaras.filter(c => !q || JSON.stringify(c).toUpperCase().includes(q));
+    if (!lista.length) tb.innerHTML = `<tr><td colspan="4" style="color:#64748b;">${DB.camaras.length ? "Sin resultados" : "No hay cámaras registradas"}</td></tr>`;
+    lista.forEach(c => {
+        const tr = document.createElement("tr"); if (c.num === sel.cam) tr.classList.add("selected");
+        tr.onclick = () => { sel.cam = c.num; if (c.plano && c.plano !== planoActual && DB.planos.some(p => p.id === c.plano)) cambiarPlanoActual(c.plano); renderCamaras(); redibujarMapaCCTV(); };
+        tr.ondblclick = () => verFichaCamara(c.num);
+        const pin = DB.pines[c.num] ? "📍" : "<span title='Sin ubicar en el plano' style='opacity:.35'>📍</span>";
+        tr.innerHTML = `<td>${pin}</td><td><b>${esc(c.num)}</b></td><td style="white-space:normal; text-align:left;">${esc(c.ubi || "")}</td><td><span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${colorCam(c.estado)}; margin-right:4px;"></span>${esc(c.estado)}</td>`;
         tb.appendChild(tr);
     });
 }
-function quitarPinCamara() { if(!sel.cam) return alert("Seleccione una cámara."); delete DB.pines[sel.cam]; guardarDB(); redibujarMapaCCTV(); }
-function eliminarCamara() { if(!sel.cam) return alert("Seleccione una cámara."); if(confirm(`¿Eliminar ${sel.cam}?`)) { DB.camaras=DB.camaras.filter(c=>c.num!==sel.cam); delete DB.pines[sel.cam]; guardarDB(); renderCamaras(); redibujarMapaCCTV(); } }
-function cargarPlanoCCTV(e) { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = async ev => { const img = await comprimirImagen(ev.target.result, 1400, 0.8); try { localStorage.setItem("tic_plano_cctv", img); } catch (err) { return alert("No se pudo guardar el plano: la memoria del navegador está llena. Use una imagen más pequeña."); } redibujarMapaCCTV(); }; r.readAsDataURL(f); }
-function redibujarMapaCCTV() {
-    const cv = document.getElementById("canvas-cctv"), ctx = cv.getContext("2d"), plano = localStorage.getItem("tic_plano_cctv");
-    ctx.clearRect(0,0,cv.width,cv.height);
-    const dibujarPines = () => {
-        Object.entries(DB.pines).forEach(([num, pos]) => {
-            if (!pos || !isFinite(pos.x) || !isFinite(pos.y)) return;
-            ctx.beginPath(); ctx.arc(pos.x, pos.y, 9, 0, Math.PI*2); ctx.fillStyle = "#1c1c1c"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
-            ctx.fillStyle = "#111827"; ctx.font = "bold 11px Arial"; ctx.fillText(num, pos.x + 12, pos.y + 4);
-        });
-    };
-    if (plano) { const img = new Image(); img.onload = () => { cv.width = img.width; cv.height = img.height; ctx.drawImage(img, 0, 0); dibujarPines(); }; img.src = plano; }
-    else { ctx.fillStyle="#64748b"; ctx.font="bold 14px Arial"; ctx.fillText("Cargue la imagen del croquis en el panel izquierdo para posicionar cámaras.", 140, 240); dibujarPines(); }
+function quitarPinCamara() { if (!sel.cam) return alert("Seleccione una cámara."); delete DB.pines[sel.cam]; guardarDB(); renderCamaras(); redibujarMapaCCTV(); }
+async function eliminarCamara() {
+    if (!sel.cam) return alert("Seleccione una cámara.");
+    if (!confirm(`¿Eliminar la cámara ${sel.cam} del control CCTV?\n(El equipo sigue en Gestión de Equipos.)`)) return;
+    const c = DB.camaras.find(k => k.num === sel.cam);
+    DB.camaras = DB.camaras.filter(k => k.num !== sel.cam); delete DB.pines[sel.cam];
+    if (c && c.tiene_foto) borrarImagenCCTV(idImgVista(c.num));
+    sel.cam = null; guardarDB(); renderCamaras(); redibujarMapaCCTV();
 }
-document.getElementById("canvas-cctv").addEventListener("click", e => {
-    if (!sel.cam) return alert("Seleccione primero una cámara de la lista izquierda.");
-    const rect = e.target.getBoundingClientRect();
-    DB.pines[sel.cam] = { x: Math.round(e.clientX - rect.left), y: Math.round(e.clientY - rect.top) };
-    guardarDB(); redibujarMapaCCTV();
-});
-document.getElementById("canvas-cctv").addEventListener("dblclick", e => {
-    const rect = e.target.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
-    for (const [num, pos] of Object.entries(DB.pines)) {
-        if (Math.hypot(pos.x - x, pos.y - y) < 15) {
-            const c = DB.camaras.find(k=>k.num===num);
-            if (c) alert(`📹 FICHA TÉCNICA CCTV\n\nCódigo: ${c.num}\nModelo: ${c.mod}\nNVR: ${c.nvr||"SIN ASIGNAR"}\nUbicación: ${c.ubi||"PATIO"}\nEstado: ${c.estado}`);
-            break;
-        }
+
+// ---------- Ficha ----------
+function verFichaCamara(num) {
+    const c = DB.camaras.find(k => k.num === num); if (!c) return alert("Seleccione una cámara de la lista.");
+    const eq = (DB.equipos || []).find(e => String(e.id) === String(c.equipo_id) || e.numero_equipo === c.num);
+    const acc = (DB.accesos || []).find(a => String(a.id) === String(c.acceso_id));
+    const pl = DB.planos.find(p => p.id === c.plano);
+    const rev = DB.revisiones_cctv.filter(r => r.num === c.num).sort((a, b) => (b.id || 0) - (a.id || 0))[0];
+    const fila = (k, v) => `<tr><td style="text-align:left; font-weight:bold; background:#f8fafc; width:38%;">${k}</td><td style="text-align:left; white-space:normal;">${v || "—"}</td></tr>`;
+    const foto = c.tiene_foto && IMG_CCTV[idImgVista(c.num)] ? `<img src="${IMG_CCTV[idImgVista(c.num)]}" style="width:100%; max-height:230px; object-fit:contain; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:8px; background:#000;">` : `<div style="text-align:center; color:#94a3b8; font-size:11.5px; padding:8px; border:1px dashed #cbd5e1; border-radius:6px; margin-bottom:8px;">Sin foto de la vista (agréguela con ✏️ Editar)</div>`;
+    const okTxt = v => v ? "✔" : "✘";
+    const revTxt = rev ? `${esc(rev.fecha)}: Grabando ${okTxt(rev.grabando)} · Nítida ${okTxt(rev.nitida)} · Hora ${okTxt(rev.hora)} · Ángulo ${okTxt(rev.angulo)}${rev.obs ? " — " + esc(rev.obs) : ""}` : "Sin revisiones";
+    const accTxt = acc ? `${esc(acc.recurso)}<br>Usuario: <b>${esc(acc.user)}</b><br>Clave: <span id="ficha-cam-pass" data-p="${esc(acc.pass)}">••••••••</span> <button class="btn" style="background:#4b5563; padding:2px 7px; font-size:10.5px;" onclick="const s=document.getElementById('ficha-cam-pass'); s.textContent = s.textContent.startsWith('•') ? s.dataset.p : '••••••••';">👁 Mostrar</button>` : "";
+    document.getElementById("ficha-cam-cuerpo").innerHTML = foto + `<table>${
+        fila("N° Equipo", `<b>${esc(c.num)}</b> <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background:${colorCam(c.estado)};"></span> ${esc(c.estado)}`) +
+        fila("Marca / Modelo", esc(c.mod)) + fila("Código (etiqueta)", eq ? esc(eq.codigo_generado) : "") +
+        fila("NVR / Canal", [c.nvr, c.canal].filter(Boolean).map(esc).join(" / ")) + fila("Dirección IP", esc(c.ip)) +
+        fila("Ubicación", esc(c.ubi)) + fila("Plano", pl ? esc(pl.nombre) : "") + fila("Instalación", esc(c.fecha_inst)) +
+        fila("Responsable", eq ? esc([eq.responsable, eq.responsable_2].filter(Boolean).join(" / ")) : "") +
+        fila("Acceso", accTxt) + fila("Última revisión", revTxt)}</table>`;
+    document.getElementById("modal-ficha-cam").classList.remove("hidden");
+}
+
+// ---------- Planos ----------
+function cambiarPlanoActual(id) { planoActual = id || null; document.getElementById("cam-plano-actual").value = planoActual || ""; redibujarMapaCCTV(true); }
+let _accionPlano = null;
+function nuevoPlanoCCTV() {
+    const nombre = (prompt("Nombre del nuevo plano (ej: OFICINAS, PATIO, BODEGA, GARITA):") || "").trim().toUpperCase(); if (!nombre) return;
+    _accionPlano = { tipo: "nuevo", nombre }; document.getElementById("cam-plano-file").click();
+}
+function cambiarImagenPlano() { if (!planoActual) return nuevoPlanoCCTV(); _accionPlano = { tipo: "imagen", id: planoActual }; document.getElementById("cam-plano-file").click(); }
+async function subirImagenPlano(e) {
+    const f = e.target.files[0]; e.target.value = ""; if (!f || !_accionPlano) return;
+    const data = await new Promise(res => { const r = new FileReader(); r.onload = ev => res(ev.target.result); r.readAsDataURL(f); });
+    const img = await comprimirImagen(data, 1600, 0.78);
+    const acc = _accionPlano; _accionPlano = null;
+    const id = acc.tipo === "nuevo" ? "p" + Date.now() : acc.id;
+    const nombre = acc.tipo === "nuevo" ? acc.nombre : (DB.planos.find(p => p.id === id) || {}).nombre || "";
+    try { await guardarImagenCCTV(idImgPlano(id), nombre, img); }
+    catch (err) { return alert("No se pudo guardar el plano en la nube: " + (err.message || err)); }
+    if (acc.tipo === "nuevo") {
+        DB.planos.push({ id, nombre });
+        // El primer plano recibe los pines y cámaras que no tenían plano
+        if (DB.planos.length === 1) { Object.values(DB.pines).forEach(p => { if (p) p.plano = id; }); DB.camaras.forEach(c => { if (!c.plano) c.plano = id; }); }
+        guardarDB();
     }
-});
-function pdfCamaras() {
-    const doc = new window.jspdf.jsPDF({ orientation:"landscape", unit:"pt", format:"letter" });
-    dibujarHeaderPDF(doc, "REPORTE TÉCNICO Y DISTRIBUCIÓN DE CÁMARAS CCTV", true);
-    doc.addImage(document.getElementById("canvas-cctv").toDataURL("image/png"), "PNG", 30, 95, 730, 400);
-    doc.addPage();
+    planoActual = id; poblarFormCamaras(); redibujarMapaCCTV(true);
+}
+function renombrarPlano() {
+    const p = DB.planos.find(x => x.id === planoActual); if (!p) return alert("No hay plano seleccionado.");
+    const n = (prompt("Nuevo nombre del plano:", p.nombre) || "").trim().toUpperCase(); if (!n) return;
+    p.nombre = n; guardarDB(); poblarFormCamaras();
+}
+async function eliminarPlano() {
+    const p = DB.planos.find(x => x.id === planoActual); if (!p) return alert("No hay plano seleccionado.");
+    const n = DB.camaras.filter(c => c.plano === p.id).length;
+    if (!confirm(`¿Eliminar el plano "${p.nombre}"?${n ? `\nSus ${n} cámara(s) quedarán sin ubicar (no se borran).` : ""}`)) return;
+    Object.keys(DB.pines).forEach(k => { if (DB.pines[k] && DB.pines[k].plano === p.id) delete DB.pines[k]; });
+    DB.camaras.forEach(c => { if (c.plano === p.id) c.plano = ""; });
+    DB.planos = DB.planos.filter(x => x.id !== p.id); await borrarImagenCCTV(idImgPlano(p.id));
+    planoActual = DB.planos.length ? DB.planos[0].id : null; guardarDB(); poblarFormCamaras(); renderCamaras(); redibujarMapaCCTV(true);
+}
+
+// ---------- Dibujo, zoom y pines ----------
+function zoomCCTV(d) {
+    if (d === 0) { const w = document.getElementById("cam-canvas-wrap").clientWidth - 4, cv = document.getElementById("canvas-cctv"); zoomCam = Math.min(2, Math.max(0.2, w / (cv.width || 820))); }
+    else zoomCam = Math.min(3, Math.max(0.2, Math.round((zoomCam + d * 0.2) * 10) / 10));
+    aplicarZoomCCTV();
+}
+function aplicarZoomCCTV() {
+    const cv = document.getElementById("canvas-cctv");
+    cv.style.width = Math.round(cv.width * zoomCam) + "px"; cv.style.height = Math.round(cv.height * zoomCam) + "px";
+    document.getElementById("cam-zoom-txt").textContent = Math.round(zoomCam * 100) + "%";
+    pintarCanvasCCTV();
+}
+function pinesDePlano(id) { return Object.entries(DB.pines).filter(([n, p]) => p && isFinite(p.x) && isFinite(p.y) && (p.plano || (DB.planos[0] && DB.planos[0].id)) === id); }
+function dibujarPinesEn(ctx, id, escala, marcar) {
+    pinesDePlano(id).forEach(([num, pos]) => {
+        const c = DB.camaras.find(k => k.num === num); const r = 9 * escala;
+        if (marcar && num === sel.cam) { ctx.beginPath(); ctx.arc(pos.x, pos.y, r * 2, 0, Math.PI * 2); ctx.fillStyle = "rgba(230,60,44,.25)"; ctx.fill(); }
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.fillStyle = colorCam(c ? c.estado : ""); ctx.fill();
+        ctx.lineWidth = 2.5 * escala; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.lineWidth = 1 * escala; ctx.strokeStyle = "#1c1c1c"; ctx.stroke();
+        ctx.font = `bold ${Math.round(11 * escala)}px Arial`; const txt = num, w = ctx.measureText(txt).width;
+        ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(pos.x + 12 * escala, pos.y - 8 * escala, w + 6 * escala, 15 * escala);
+        ctx.fillStyle = "#111827"; ctx.fillText(txt, pos.x + 15 * escala, pos.y + 4 * escala);
+    });
+}
+function pintarCanvasCCTV() {
+    const cv = document.getElementById("canvas-cctv"), ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (_imgPlanoObj) { ctx.drawImage(_imgPlanoObj, 0, 0); dibujarPinesEn(ctx, planoActual, 1 / zoomCam, true); return; }
+    ctx.fillStyle = "#f8fafc"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = "#64748b"; ctx.font = "bold 15px Arial"; ctx.textAlign = "center";
+    ctx.fillText(DB.planos.length ? "Cargando el plano…" : "Cree un plano con «➕ Nuevo» y suba la imagen del croquis.", cv.width / 2, cv.height / 2);
+    ctx.textAlign = "start";
+}
+function redibujarMapaCCTV(ajustar) {
+    const cv = document.getElementById("canvas-cctv");
+    const data = planoActual ? IMG_CCTV[idImgPlano(planoActual)] : null;
+    if (!data) { _imgPlanoObj = null; cv.width = 820; cv.height = 500; zoomCam = 1; aplicarZoomCCTV(); return; }
+    if (_imgPlanoObj && _imgPlanoObj._src === data) { aplicarZoomCCTV(); return; }
+    const img = new Image();
+    img.onload = () => { _imgPlanoObj = img; img._src = data; cv.width = img.width; cv.height = img.height; if (ajustar !== false) zoomCCTV(0); else aplicarZoomCCTV(); };
+    img.src = data;
+}
+(function eventosCanvasCCTV() {
+    const cv = document.getElementById("canvas-cctv"); let arrastre = null, movido = false;
+    const punto = e => { const r = cv.getBoundingClientRect(); return { x: Math.round((e.clientX - r.left) * cv.width / r.width), y: Math.round((e.clientY - r.top) * cv.height / r.height) }; };
+    const pinEn = p => { const lim = 15 / zoomCam; for (const [num, pos] of pinesDePlano(planoActual)) if (Math.hypot(pos.x - p.x, pos.y - p.y) < lim) return num; return null; };
+    cv.addEventListener("mousedown", e => { movido = false; if (!_imgPlanoObj) return; const n = pinEn(punto(e)); if (n) { arrastre = n; movido = false; e.preventDefault(); } });
+    cv.addEventListener("mousemove", e => {
+        if (!_imgPlanoObj) return; const p = punto(e);
+        if (arrastre) { movido = true; DB.pines[arrastre] = { x: p.x, y: p.y, plano: planoActual }; pintarCanvasCCTV(); return; }
+        cv.style.cursor = pinEn(p) ? "grab" : (sel.cam ? "crosshair" : "default");
+    });
+    window.addEventListener("mouseup", e => {
+        if (!arrastre) return; const n = arrastre; arrastre = null;
+        if (movido) guardarDB(); else { sel.cam = n; renderCamaras(); }
+        pintarCanvasCCTV();
+    });
+    cv.addEventListener("click", e => {
+        if (!_imgPlanoObj || movido) { movido = false; return; }
+        const p = punto(e); if (pinEn(p)) return;
+        if (!sel.cam) return alert("Seleccione primero una cámara de la lista de la izquierda.");
+        DB.pines[sel.cam] = { x: p.x, y: p.y, plano: planoActual };
+        const c = DB.camaras.find(k => k.num === sel.cam); if (c) c.plano = planoActual;
+        guardarDB(); renderCamaras(); pintarCanvasCCTV();
+    });
+    cv.addEventListener("dblclick", e => { const n = pinEn(punto(e)); if (n) verFichaCamara(n); });
+})();
+
+// ---------- Revisión mensual ----------
+function camVerPestana(t) {
+    document.getElementById("cam-vista-plano").classList.toggle("hidden", t !== "plano");
+    document.getElementById("cam-vista-rev").classList.toggle("hidden", t !== "rev");
+    document.getElementById("cam-tab-plano").classList.toggle("activo", t === "plano");
+    document.getElementById("cam-tab-rev").classList.toggle("activo", t === "rev");
+    if (t === "rev") {
+        if (!camVerPestana._fijado) { const d = new Date(); document.getElementById("rev-mes").value = String(d.getMonth() + 1).padStart(2, "0"); document.getElementById("rev-anio").value = String(d.getFullYear()); camVerPestana._fijado = true; }
+        renderRevisionCCTV();
+    } else redibujarMapaCCTV(false);
+}
+const mesRevCCTV = () => document.getElementById("rev-mes").value + "/" + document.getElementById("rev-anio").value;
+function renderRevisionCCTV() {
+    const mes = mesRevCCTV(), tb = document.getElementById("tbody-rev-cam"); tb.innerHTML = "";
+    const cams = DB.camaras.filter(c => c.estado !== "BAJA");
+    if (!cams.length) { tb.innerHTML = `<tr><td colspan="8" style="color:#64748b;">No hay cámaras registradas.</td></tr>`; return; }
+    cams.forEach(c => {
+        const r = DB.revisiones_cctv.find(x => x.num === c.num && x.mes === mes);
+        const ck = (k) => `<input type="checkbox" data-k="${k}" ${r ? (r[k] ? "checked" : "") : "checked"} style="width:17px; height:17px;">`;
+        const tr = document.createElement("tr"); tr.dataset.num = c.num; tr.style.cursor = "default";
+        tr.innerHTML = `<td><b>${esc(c.num)}</b></td><td style="white-space:normal; text-align:left;">${esc(c.ubi || "")}</td><td>${ck("grabando")}</td><td>${ck("nitida")}</td><td>${ck("hora")}</td><td>${ck("angulo")}</td><td><input type="text" data-k="obs" value="${esc(r ? r.obs : "")}" style="min-width:180px;"></td><td style="color:${r ? "#16a34a" : "#94a3b8"}; font-weight:bold;">${r ? esc(r.fecha) : "Pendiente"}</td>`;
+        tb.appendChild(tr);
+    });
+}
+function guardarRevisionCCTV() {
+    const mes = mesRevCCTV(), filas = [...document.querySelectorAll("#tbody-rev-cam tr[data-num]")];
+    if (!filas.length) return;
+    if (!confirm(`¿Guardar la revisión de ${filas.length} cámara(s) del mes ${mes}?`)) return;
+    filas.forEach(tr => {
+        const num = tr.dataset.num, v = k => tr.querySelector(`[data-k="${k}"]`);
+        const reg = { id: Date.now(), mes, fecha: HOY(), num, grabando: v("grabando").checked, nitida: v("nitida").checked, hora: v("hora").checked, angulo: v("angulo").checked, obs: v("obs").value.trim().toUpperCase(), usuario: userActivo ? userActivo.usuario : "" };
+        const i = DB.revisiones_cctv.findIndex(x => x.num === num && x.mes === mes);
+        if (i >= 0) DB.revisiones_cctv[i] = reg; else DB.revisiones_cctv.push(reg);
+        const c = DB.camaras.find(k => k.num === num); if (c) c.ult_rev = reg.fecha;
+    });
+    guardarDB(); renderRevisionCCTV(); alert("Revisión guardada.");
+}
+function pdfRevisionCCTV() {
+    const mes = mesRevCCTV(), revs = DB.revisiones_cctv.filter(r => r.mes === mes);
+    if (!revs.length) return alert(`No hay revisión guardada para ${mes}. Marque las cámaras y presione «Guardar Revisión».`);
+    const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "letter" });
+    dibujarHeaderPDF(doc, `REVISIÓN MENSUAL DE CÁMARAS CCTV (${mes})`, true);
+    const ok = v => v ? "SI" : "NO";
+    const body = revs.map(r => { const c = DB.camaras.find(k => k.num === r.num) || {}; return [r.num, c.ubi || "", [c.nvr, c.canal].filter(Boolean).join(" / "), ok(r.grabando), ok(r.nitida), ok(r.hora), ok(r.angulo), r.obs || "", r.fecha]; });
+    doc.autoTable({ startY: 95, margin: { left: 30, right: 30 }, head: [["N° Equipo", "Ubicación", "NVR / Canal", "Grabando", "Imagen nítida", "Hora correcta", "Ángulo correcto", "Observación", "Fecha"]], body,
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.6, halign: "center" }, columnStyles: { 1: { halign: "left" }, 7: { halign: "left" } },
+        headStyles: { fillColor: [28, 28, 28], textColor: [255, 255, 255], fontStyle: "bold" },
+        didParseCell: d => { if (d.section === "body" && d.column.index >= 3 && d.column.index <= 6 && d.cell.raw === "NO") { d.cell.styles.textColor = [185, 28, 28]; d.cell.styles.fontStyle = "bold"; } } });
+    const fallas = revs.filter(r => !(r.grabando && r.nitida && r.hora && r.angulo)).length;
+    let y = doc.lastAutoTable.finalY + 18;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+    doc.text(`Cámaras revisadas: ${revs.length}   ·   Sin novedad: ${revs.length - fallas}   ·   Con observaciones: ${fallas}`, 30, y);
+    y += 45; doc.setFontSize(8);
+    doc.text("___________________________\nREVISADO POR:\nTÉCNICO INFRAESTRUCTURA TECNOLÓGICA", 200, y, { align: "center" });
+    doc.text("___________________________\nAPROBADO POR:\nGERENCIA GENERAL", 590, y, { align: "center" });
+    doc.save(`Revision_CCTV_${mes.replace("/", "-")}.pdf`);
+}
+
+// ---------- Reporte general ----------
+async function pdfCamaras() {
+    await cargarImagenesCCTV();
+    const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "letter" });
+    let primera = true;
+    for (const p of DB.planos) {
+        const data = IMG_CCTV[idImgPlano(p.id)]; if (!data) continue;
+        const img = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = data; }); if (!img) continue;
+        const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0); dibujarPinesEn(ctx, p.id, Math.max(1, img.width / 900), false);
+        if (!primera) doc.addPage(); primera = false;
+        dibujarHeaderPDF(doc, `DISTRIBUCIÓN DE CÁMARAS CCTV — ${p.nombre}`, true);
+        const maxW = 730, maxH = 410, k = Math.min(maxW / img.width, maxH / img.height);
+        doc.addImage(c.toDataURL("image/jpeg", 0.85), "JPEG", 30 + (maxW - img.width * k) / 2, 95, img.width * k, img.height * k);
+        doc.setFontSize(7.5); doc.setFont("helvetica", "bold");
+        [["OPERATIVO", [22, 163, 74]], ["CON FALLA", [245, 158, 11]], ["SIN SEÑAL / DAÑADA", [220, 38, 38]], ["BAJA", [156, 163, 175]]].forEach(([t, col], i) => { doc.setFillColor(...col); doc.circle(40 + i * 120, 515, 4, "F"); doc.setTextColor(0, 0, 0); doc.text(t, 48 + i * 120, 518); });
+    }
+    if (!primera) doc.addPage();
     dibujarHeaderPDF(doc, "CONSOLIDADO GENERAL DE DISPOSITIVOS DE VIDEOVIGILANCIA", true);
-    doc.autoTable({ startY:95, margin:{left:30,right:30}, head:[["N° Equipo","Modelo Cámara","Nombre NVR","Ubicación Física","Estado"]], body:DB.camaras.map(c=>[c.num,c.mod,c.nvr||"SIN CONFIGURAR",c.ubi||"PATIO DE MANIOBRAS",c.estado]), styles:{fontSize:8.5,textColor:[0,0,0],lineColor:[0,0,0],lineWidth:0.6}, headStyles:{fillColor:[28,28,28],textColor:[255,255,255],fontStyle:"bold"} });
+    const nomPl = id => (DB.planos.find(p => p.id === id) || {}).nombre || "SIN UBICAR";
+    doc.autoTable({ startY: 95, margin: { left: 30, right: 30 },
+        head: [["N° Equipo", "Marca / Modelo", "NVR / Canal", "IP", "Ubicación Física", "Plano", "Instalación", "Última revisión", "Estado"]],
+        body: DB.camaras.map(c => [c.num, c.mod, [c.nvr, c.canal].filter(Boolean).join(" / ") || "SIN CONFIGURAR", c.ip || "", c.ubi || "", nomPl(c.plano), c.fecha_inst || "", c.ult_rev || "", c.estado]),
+        styles: { fontSize: 8, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.6 }, headStyles: { fillColor: [28, 28, 28], textColor: [255, 255, 255], fontStyle: "bold" } });
     const yPie = doc.lastAutoTable.finalY + 35;
-    doc.setFont("helvetica","bold"); doc.setFontSize(8);
-    doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, yPie, {align:"center"});
-    doc.text("___________________________\nREVISADO Y APROBADO POR:\nGERENCIA GENERAL", 560, yPie, {align:"center"});
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+    doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, yPie, { align: "center" });
+    doc.text("___________________________\nREVISADO Y APROBADO POR:\nGERENCIA GENERAL", 560, yPie, { align: "center" });
     doc.save("Reporte_CCTV_Transtundayme.pdf");
 }
 </script>
