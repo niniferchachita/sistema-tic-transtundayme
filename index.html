@@ -385,6 +385,18 @@
                     <h4>📥 SOLICITUDES PENDIENTES DE USUARIOS (<span id="count-sol-pendientes">0</span>)</h4>
                     <div id="lista-sol-pendientes"></div>
                 </div>
+                <details id="panel-historial-sol" style="margin:8px 0 12px; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#f8fafc;" ontoggle="if(this.open) renderHistorialSolicitudes()">
+                    <summary style="cursor:pointer; font-weight:bold; color:#1e3a8a;">📚 HISTORIAL DE SOLICITUDES DE USUARIOS (<span id="count-sol-historial">…</span>)</summary>
+                    <div class="search-bar" style="margin-top:8px;">
+                        <b>🔍</b><input type="text" id="buscar-sol-historial" placeholder="Buscar código, responsable, motivo, fecha..." oninput="renderHistorialSolicitudes(true)">
+                    </div>
+                    <div style="max-height:360px; overflow:auto;">
+                        <table>
+                            <thead><tr><th>Fecha</th><th>Equipo / Código</th><th>Responsable</th><th>Motivo</th><th>Estado</th></tr></thead>
+                            <tbody id="tbody-sol-historial"></tbody>
+                        </table>
+                    </div>
+                </details>
                 <div class="search-bar">
                     <b>🔍</b><input type="text" id="buscar-mt" placeholder="Buscar equipo, trabajo..." oninput="renderMantenimiento()">
                     <b style="margin-left:auto;">Mes/Año:</b>
@@ -1033,6 +1045,7 @@ async function obtenerSolicitudesPendientes() {
 async function renderSolicitudesPendientes() {
     const pendientes = await obtenerSolicitudesPendientes();
     const panel = document.getElementById("panel-solicitudes-pendientes");
+    renderHistorialSolicitudes().catch(() => {});
     const cont = document.getElementById("lista-sol-pendientes");
     document.getElementById("count-sol-pendientes").textContent = pendientes.length;
     if (!pendientes.length) { panel.classList.add("hidden"); cont.innerHTML = ""; return; }
@@ -1045,6 +1058,30 @@ async function renderSolicitudesPendientes() {
         div.innerHTML = `<div>${nomEq ? `<b>Equipo:</b> ${esc(nomEq)} | ` : ""}<b>Código:</b> ${esc(s.codigo)} | <b>Responsable:</b> ${esc(s.responsable)} (${esc(s.fecha)})<br><b>Razón:</b> ${esc(s.razon)}</div>
             <button class="btn" style="background:#059669;" onclick="aceptarSolicitud(${Number(s.id) || 0})">✅ Aceptar y Completar</button>`;
         cont.appendChild(div);
+    });
+}
+
+// Historial: todas las solicitudes (pendientes y atendidas), las más nuevas primero
+let _cacheHistorialSol = null;
+async function renderHistorialSolicitudes(soloFiltrar) {
+    if (!soloFiltrar || !_cacheHistorialSol) {
+        let lista = [];
+        if (nubeActiva) { try { lista = (await api("/api/solicitudes")) || []; } catch (e) { lista = []; } }
+        else { lista = (DB.solicitudes_mant || []).slice(); }
+        lista.sort((a, b) => Number(b.id) - Number(a.id));
+        _cacheHistorialSol = lista;
+    }
+    const q = (document.getElementById("buscar-sol-historial")?.value || "").trim().toUpperCase();
+    const filas = _cacheHistorialSol.filter(s => !q || JSON.stringify(s).toUpperCase().includes(q) || (buscarNombreEquipoPorCodigo(s.codigo) || "").toUpperCase().includes(q));
+    document.getElementById("count-sol-historial").textContent = _cacheHistorialSol.length;
+    const tb = document.getElementById("tbody-sol-historial");
+    tb.innerHTML = filas.length ? "" : `<tr><td colspan="5" style="text-align:center;">Sin solicitudes</td></tr>`;
+    filas.forEach(s => {
+        const nomEq = buscarNombreEquipoPorCodigo(s.codigo);
+        const color = s.estado === "PENDIENTE" ? "#b45309" : "#059669";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${esc(s.fecha)}</td><td>${nomEq ? esc(nomEq) + "<br>" : ""}<small>${esc(s.codigo)}</small></td><td>${esc(s.responsable)}</td><td>${esc(s.razon)}</td><td style="color:${color}; font-weight:bold;">${esc(s.estado)}</td>`;
+        tb.appendChild(tr);
     });
 }
 
