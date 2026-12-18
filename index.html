@@ -48,6 +48,10 @@
         #pantalla-carga .barra { width: 220px; height: 5px; background: #eee; border-radius: 3px; overflow: hidden; }
         #pantalla-carga .barra::after { content: ""; display: block; width: 40%; height: 100%; background: var(--tt-rojo); animation: ttcarga 1s ease-in-out infinite; }
         @keyframes ttcarga { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+        /* La tabla se desplaza sola; el buscador y los botones de arriba quedan fijos */
+        .panel-tabla.con-scroll { display: flex; flex-direction: column; overflow: hidden; }
+        .panel-tabla.con-scroll > * { flex-shrink: 0; }
+        .panel-tabla.con-scroll > .tabla-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
         #pantalla-carga div.txt { font-weight: bold; font-size: 13px; color: #1c1c1c; }
         .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
         .layout-modulo { display: flex; gap: 12px; align-items: flex-start; }
@@ -1007,6 +1011,15 @@ function aplicarModoQRUsuario() {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
+    // Cada tabla va dentro de su propio contenedor con desplazamiento: al moverla a los lados
+    // o hacia abajo, el buscador y los botones de arriba no se mueven
+    document.querySelectorAll(".panel-tabla").forEach(panel => {
+        const tabla = panel.querySelector(":scope > table");
+        if (!tabla) return;
+        const caja = document.createElement("div"); caja.className = "tabla-scroll";
+        tabla.parentNode.insertBefore(caja, tabla); caja.appendChild(tabla);
+        panel.classList.add("con-scroll");
+    });
     const esModoQR = aplicarModoQRUsuario();
     // Mantener la sesión iniciada (7 días) mientras el usuario no pulse "Cerrar sesión"
     const restaurarSesion = () => {
@@ -1015,7 +1028,12 @@ window.addEventListener("DOMContentLoaded", () => {
             const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null");
             if (ses && ses.exp > Date.now()) {
                 const f = (DB.usuarios || []).find(x => x.usuario === ses.u);
-                if (f) entrarAlSistema(f, ses.area || "sistemas");
+                if (f) {
+                    entrarAlSistema(f, ses.area || "sistemas");
+                    // Al recargar (F5) se vuelve al apartado donde estaba
+                    let mod = null; try { mod = sessionStorage.getItem("tic_modulo"); } catch (e) {}
+                    if (mod && (ses.area || "sistemas") === "sistemas" && document.getElementById("modulo-" + mod)) abrirModulo(mod);
+                }
             } else if (ses) localStorage.removeItem("tic_sesion");
         } catch (e) {}
     };
@@ -1255,8 +1273,10 @@ async function leerFoto(e, k) {
     fotosTemp[k] = out; infoFotos(k);
 }
 function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
-function volverMenu() { document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); }
+function volverMenu() { try { sessionStorage.removeItem("tic_modulo"); } catch (e) {} document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); }
 function abrirModulo(mod) {
+    // Se recuerda en qué apartado estaba, para volver ahí al recargar la página (F5)
+    try { sessionStorage.setItem("tic_modulo", mod); } catch (e) {}
     document.getElementById("vista-menu").classList.add("hidden");
     document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden"));
     document.getElementById("modulo-"+mod).classList.remove("hidden");
