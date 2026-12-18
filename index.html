@@ -955,7 +955,7 @@ const guardarDB = () => {
         localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
     } catch (e) {
         // Almacenamiento del navegador lleno: se sigue guardando en la nube para no perder datos
-        mostrarAvisoSistema("⚠ La memoria de este navegador está llena. Los datos se guardan solo en la nube. Evite subir fotos muy pesadas.");
+        // Sin aviso: si la memoria del navegador está llena, los datos igual se guardan en la nube
     }
     clearTimeout(_syncTimer);
     _syncTimer = setTimeout(() => {
@@ -988,7 +988,7 @@ async function cargarDBDesdeNube() {
     if (new URLSearchParams(window.location.search).get("solicitud") === "1") return true;
     try {
         localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
-    } catch (e) { mostrarAvisoSistema("⚠ La memoria de este navegador está llena; se trabaja con los datos de la nube."); }
+    } catch (e) { /* memoria del navegador llena: se trabaja con los datos de la nube, sin aviso */ }
     return true;
 }
 
