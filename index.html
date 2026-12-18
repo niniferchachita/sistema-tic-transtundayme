@@ -385,18 +385,6 @@
                     <h4>📥 SOLICITUDES PENDIENTES DE USUARIOS (<span id="count-sol-pendientes">0</span>)</h4>
                     <div id="lista-sol-pendientes"></div>
                 </div>
-                <details id="panel-historial-sol" style="margin:8px 0 12px; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#f8fafc;" ontoggle="if(this.open) renderHistorialSolicitudes()">
-                    <summary style="cursor:pointer; font-weight:bold; color:#1e3a8a;">📚 HISTORIAL DE SOLICITUDES DE USUARIOS (<span id="count-sol-historial">…</span>)</summary>
-                    <div class="search-bar" style="margin-top:8px;">
-                        <b>🔍</b><input type="text" id="buscar-sol-historial" placeholder="Buscar código, responsable, motivo, fecha..." oninput="renderHistorialSolicitudes(true)">
-                    </div>
-                    <div style="max-height:360px; overflow:auto;">
-                        <table>
-                            <thead><tr><th>Fecha</th><th>Equipo / Código</th><th>Responsable</th><th>Motivo</th><th>Estado</th></tr></thead>
-                            <tbody id="tbody-sol-historial"></tbody>
-                        </table>
-                    </div>
-                </details>
                 <div class="search-bar">
                     <b>🔍</b><input type="text" id="buscar-mt" placeholder="Buscar equipo, trabajo..." oninput="renderMantenimiento()">
                     <b style="margin-left:auto;">Mes/Año:</b>
@@ -1045,7 +1033,6 @@ async function obtenerSolicitudesPendientes() {
 async function renderSolicitudesPendientes() {
     const pendientes = await obtenerSolicitudesPendientes();
     const panel = document.getElementById("panel-solicitudes-pendientes");
-    renderHistorialSolicitudes().catch(() => {});
     const cont = document.getElementById("lista-sol-pendientes");
     document.getElementById("count-sol-pendientes").textContent = pendientes.length;
     if (!pendientes.length) { panel.classList.add("hidden"); cont.innerHTML = ""; return; }
@@ -1058,30 +1045,6 @@ async function renderSolicitudesPendientes() {
         div.innerHTML = `<div>${nomEq ? `<b>Equipo:</b> ${esc(nomEq)} | ` : ""}<b>Código:</b> ${esc(s.codigo)} | <b>Responsable:</b> ${esc(s.responsable)} (${esc(s.fecha)})<br><b>Razón:</b> ${esc(s.razon)}</div>
             <button class="btn" style="background:#059669;" onclick="aceptarSolicitud(${Number(s.id) || 0})">✅ Aceptar y Completar</button>`;
         cont.appendChild(div);
-    });
-}
-
-// Historial: todas las solicitudes (pendientes y atendidas), las más nuevas primero
-let _cacheHistorialSol = null;
-async function renderHistorialSolicitudes(soloFiltrar) {
-    if (!soloFiltrar || !_cacheHistorialSol) {
-        let lista = [];
-        if (nubeActiva) { try { lista = (await api("/api/solicitudes")) || []; } catch (e) { lista = []; } }
-        else { lista = (DB.solicitudes_mant || []).slice(); }
-        lista.sort((a, b) => Number(b.id) - Number(a.id));
-        _cacheHistorialSol = lista;
-    }
-    const q = (document.getElementById("buscar-sol-historial")?.value || "").trim().toUpperCase();
-    const filas = _cacheHistorialSol.filter(s => !q || JSON.stringify(s).toUpperCase().includes(q) || (buscarNombreEquipoPorCodigo(s.codigo) || "").toUpperCase().includes(q));
-    document.getElementById("count-sol-historial").textContent = _cacheHistorialSol.length;
-    const tb = document.getElementById("tbody-sol-historial");
-    tb.innerHTML = filas.length ? "" : `<tr><td colspan="5" style="text-align:center;">Sin solicitudes</td></tr>`;
-    filas.forEach(s => {
-        const nomEq = buscarNombreEquipoPorCodigo(s.codigo);
-        const color = s.estado === "PENDIENTE" ? "#b45309" : "#059669";
-        const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${esc(s.fecha)}</td><td>${nomEq ? esc(nomEq) + "<br>" : ""}<small>${esc(s.codigo)}</small></td><td>${esc(s.responsable)}</td><td>${esc(s.razon)}</td><td style="color:${color}; font-weight:bold;">${esc(s.estado)}</td>`;
-        tb.appendChild(tr);
     });
 }
 
@@ -1692,17 +1655,53 @@ async function guardarMantenimiento(e) {
     guardarDB(); document.getElementById("form-maint").reset(); document.getElementById("mt-edit-id").value=""; document.getElementById("mt-sol-id").value=""; document.getElementById("mt-fecha").value=HOY();
     document.getElementById("btn-save-maint").textContent="🔧 Registrar Servicio"; poblarSelectsEquipos(); renderSolicitudesPendientes(); renderMantenimiento();
 }
+// Solicitudes de usuarios ya atendidas: se muestran en la misma tabla de mantenimientos
+// cuando no tienen un mantenimiento registrado (mismo código y misma fecha)
+let _solAtendidas = [], _solCargando = false, _solCargadas = false;
+async function cargarSolicitudesAtendidas() {
+    if (_solCargando) return; _solCargando = true;
+    try {
+        let lista = [];
+        if (nubeActiva) { lista = (await api("/api/solicitudes?estado=ATENDIDA")) || []; }
+        else { lista = (DB.solicitudes_mant || []).filter(s => s.estado === "ATENDIDA"); }
+        _solAtendidas = lista; _solCargadas = true; renderMantenimiento();
+    } catch (e) {} finally { _solCargando = false; }
+}
+const fechaSolo = f => String(f || "").split(",")[0].trim();
+const fechaOrden = f => { const [d, m, a] = fechaSolo(f).split("/"); return (a || "0000") + (m || "00").padStart(2, "0") + (d || "00").padStart(2, "0"); };
+function filasMantenimiento() {
+    const llave = (c, f) => String(c || "").trim().toUpperCase() + "|" + fechaSolo(f);
+    const yaRegistradas = new Set(DB.mantenimientos.map(m => llave(m.codigo || m.equipo, m.fecha)));
+    const sol = _solAtendidas.filter(s => !yaRegistradas.has(llave(s.codigo, s.fecha))).map(s => ({
+        id: "sol-" + s.id, esSolicitud: true, sol: s, fecha: fechaSolo(s.fecha), apartado: "SOLICITUD DE USUARIO",
+        codigo: s.codigo, tipo: "ATENDIDA (SIN REGISTRO)", razon: s.razon, desc: "Solicitado por: " + (s.responsable || ""), solicitante: s.responsable
+    }));
+    return DB.mantenimientos.concat(sol).sort((a, b) => fechaOrden(b.fecha).localeCompare(fechaOrden(a.fecha)) || String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
+}
 function renderMantenimiento() {
+    if (!_solCargadas) cargarSolicitudesAtendidas();
     const q = document.getElementById("buscar-mt").value.trim().toUpperCase(), tb = document.getElementById("tbody-mt");
     tb.innerHTML = "";
-    DB.mantenimientos.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(m => {
+    filasMantenimiento().filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(m => {
         const tr = document.createElement("tr"); if (m.id===sel.mt) tr.classList.add("selected");
+        if (m.esSolicitud && m.id!==sel.mt) tr.style.background = "#fef9c3";
         tr.onclick = () => { sel.mt = m.id; renderMantenimiento(); };
-        tr.innerHTML = `<td>${esc(String(m.id).slice(-4))}</td><td>${esc(m.fecha)}</td><td>${esc(m.apartado)}</td><td><b>${esc(m.codigo)}</b></td><td>${esc(m.tipo)}</td><td style="text-align:left;">${esc(m.razon)} — ${esc(m.desc)}</td>`;
+        const idTxt = m.esSolicitud ? "SOL" : String(m.id).slice(-4);
+        tr.innerHTML = `<td>${esc(idTxt)}</td><td>${esc(m.fecha)}</td><td>${esc(m.apartado)}</td><td><b>${esc(m.codigo)}</b></td><td>${esc(m.tipo)}</td><td style="text-align:left;">${esc(m.razon)} — ${esc(m.desc)}</td>`;
         tb.appendChild(tr);
     });
 }
+// Una fila de solicitud se completa con "Editar": se carga en el formulario para registrarla como mantenimiento
+function solicitudSeleccionada() { return typeof sel.mt === "string" && sel.mt.startsWith("sol-") ? _solAtendidas.find(s => "sol-" + s.id === sel.mt) : null; }
 function editarMantenimiento() {
+    const so = solicitudSeleccionada();
+    if (so) {
+        document.getElementById("mt-edit-id").value = ""; document.getElementById("mt-sol-id").value = "";
+        document.getElementById("mt-fecha").value = fechaSolo(so.fecha); document.getElementById("mt-equipo").value = so.codigo;
+        document.getElementById("mt-solicitante").value = so.responsable || ""; document.getElementById("mt-razon").value = so.razon || "";
+        document.getElementById("btn-save-maint").textContent = "🔧 Registrar Mantenimiento de esta Solicitud";
+        return alert("Solicitud cargada en el formulario. Complete el tipo de trabajo, la descripción y guarde para registrarla como mantenimiento.");
+    }
     const m = DB.mantenimientos.find(x => x.id===sel.mt); if (!m) return alert("Seleccione un mantenimiento.");
     document.getElementById("mt-edit-id").value = m.id; document.getElementById("mt-sol-id").value = ""; document.getElementById("mt-fecha").value = m.fecha;
     document.getElementById("mt-apartado").value = m.apartado; document.getElementById("mt-equipo").value = m.codigo || m.equipo;
@@ -1713,11 +1712,13 @@ function editarMantenimiento() {
 }
 function eliminarMantenimiento() {
     if (!sel.mt) return alert("Seleccione un registro.");
+    if (solicitudSeleccionada()) return alert("Esta fila es una solicitud de usuario atendida. No se elimina desde aquí; use Editar para registrar su mantenimiento.");
     const mot = prompt("¿Por qué desea eliminar este registro?"); if (!mot) return;
     DB.mantenimientos = DB.mantenimientos.filter(x => x.id!==sel.mt); guardarDB(); renderMantenimiento();
 }
 
 function pdfMaintIndividual() {
+    if (solicitudSeleccionada()) return alert("Esta solicitud aún no tiene mantenimiento registrado. Use Editar para completarla y luego genere el reporte.");
     const m = DB.mantenimientos.find(x => x.id === sel.mt);
     if (!m) return alert("Seleccione un mantenimiento.");
     const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
