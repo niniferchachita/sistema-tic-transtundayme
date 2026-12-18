@@ -607,27 +607,43 @@
         <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>🔐 CONTROL DE ACCESOS</b></div>
         <div class="layout-modulo">
             <div class="panel-form">
-                <h3>MATRIZ DE SEGURIDAD</h3>
+                <h3 id="acc-form-titulo">MATRIZ DE SEGURIDAD</h3>
                 <form id="form-acc" onsubmit="guardarAcceso(event)">
-                    <label>Software o Recurso *</label><input type="text" id="acc-recurso" required placeholder="ERP / DVR Servidores">
+                    <input type="hidden" id="acc-edit">
+                    <label>Software o Recurso *</label><input type="text" id="acc-recurso" required placeholder="ERP / DVR Servidores" list="acc-lista-rec"><datalist id="acc-lista-rec"></datalist>
                     <label>Usuario / Login *</label><input type="text" id="acc-user" required>
-                    <label>Contraseña *</label><input type="password" id="acc-pass" required>
-                    <label>Responsable Cuenta *</label><input type="text" id="acc-resp" required>
+                    <label>Contraseña *</label>
+                    <div style="display:flex; gap:4px;">
+                        <input type="password" id="acc-pass" required oninput="medirClaveForm()" style="flex:1;">
+                        <button type="button" class="btn" style="background:#4b5563; padding:4px 8px;" title="Mostrar / ocultar" onclick="const i=document.getElementById('acc-pass'); i.type = i.type==='password' ? 'text' : 'password';">👁</button>
+                        <button type="button" class="btn" style="background:#1c1c1c; padding:4px 8px;" title="Generar contraseña segura" onclick="generarClaveAcceso()">🎲</button>
+                    </div>
+                    <div id="acc-fuerza" style="font-size:10.5px; font-weight:bold; margin-top:3px;"></div>
+                    <label>Responsable Cuenta *</label><input type="text" id="acc-resp" required list="acc-lista-resp"><datalist id="acc-lista-resp"></datalist>
                     <label>Criticidad *</label><select id="acc-crit"><option>BAJA</option><option>MEDIA</option><option>ALTA</option><option>CRÍTICA</option></select>
                     <label>Permiso Otorgado *</label><select id="acc-tipo"><option>SÓLO LECTURA</option><option>MODIFICACIÓN / OPERADOR</option><option>ADMINISTRADOR TOTAL</option></select>
                     <label>Vincular Equipo (Opcional)</label><select id="acc-eq"></select>
+                    <label>Cambiar contraseña cada</label><select id="acc-rotar"><option value="0">No aplica</option><option value="90">90 días</option><option value="180" selected>180 días</option><option value="365">1 año</option></select>
                     <label>Observaciones</label><textarea id="acc-obs"></textarea>
-                    <button type="submit" class="btn btn-full" style="background:#1c1c1c;">🔒 Autorizar Acceso</button>
+                    <button type="submit" class="btn btn-full" style="background:#1c1c1c;" id="acc-btn-guardar">🔒 Autorizar Acceso</button>
+                    <button type="button" class="btn btn-full hidden" style="background:#6b7280;" id="acc-btn-cancelar" onclick="limpiarFormAcceso()">✖ Cancelar Edición</button>
                 </form>
             </div>
             <div class="panel-tabla">
-                <div class="search-bar"><b>🔍</b><input type="text" id="buscar-acc" placeholder="Buscar recurso, usuario, responsable..." oninput="renderAccesos()"></div>
+                <div class="search-bar"><b>🔍</b><input type="text" id="buscar-acc" placeholder="Buscar recurso, usuario, responsable..." oninput="renderAccesos()">
+                    <select id="acc-filtro" style="width:auto;" onchange="renderAccesos()"><option value="activos">Accesos activos</option><option value="riesgo">Solo con riesgo (débil / repetida / por cambiar)</option><option value="revocados">Revocados</option><option value="todos">Todos</option></select>
+                    <span id="acc-resumen" style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;"></span>
+                </div>
                 <div class="actions-bar">
-                    <button class="btn" style="background:#dc2626;" onclick="revocarAcceso()">🗑️ Revocar Acceso</button>
-                    <button class="btn" style="background:#10b981; margin-left:auto;" onclick="excelAccesos()">📊 Descargar Matriz (Excel)</button>
+                    <button class="btn" style="background:#ea580c;" onclick="editarAcceso()">✏️ Editar</button>
+                    <button class="btn" style="background:#0f766e;" onclick="cambiarClaveAcceso()">🔑 Cambiar Contraseña</button>
+                    <button class="btn" style="background:#dc2626;" onclick="revocarAcceso()">🚫 Revocar Acceso</button>
+                    <button class="btn" style="background:#3a3a3a;" onclick="verHistorialAcceso()">🕘 Historial</button>
+                    <button class="btn" style="background:#b8261a; margin-left:auto;" onclick="pdfAccesos()">📄 Matriz de Accesos (PDF)</button>
+                    <button class="btn" style="background:#10b981;" onclick="excelAccesos()">📊 Excel</button>
                 </div>
                 <table>
-                    <thead><tr><th>ID</th><th>Recurso</th><th>Usuario</th><th>Clave</th><th>Criticidad</th><th>Permiso</th><th>Resp. Cuenta</th><th>Equipo</th><th>Resp. Equipo</th><th>Fecha</th></tr></thead>
+                    <thead><tr><th>ID</th><th>Recurso</th><th>Usuario</th><th>Clave</th><th>Seguridad</th><th>Criticidad</th><th>Permiso</th><th>Resp. Cuenta</th><th>Equipo</th><th>Resp. Equipo</th><th>Último cambio</th><th>Estado</th></tr></thead>
                     <tbody id="tbody-acc"></tbody>
                 </table>
             </div>
@@ -755,6 +771,12 @@
 <div id="modal-insp-pend" class="modal-bg hidden"><div class="modal-box" style="width:760px; max-width:96vw;">
     <h3 id="insp-pend-titulo"></h3>
     <div id="insp-pend-cuerpo" style="max-height:62vh; overflow:auto;"></div>
+    <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cerrar</button>
+</div></div>
+
+<div id="modal-acc-hist" class="modal-bg hidden"><div class="modal-box" style="width:680px; max-width:96vw;">
+    <h3 id="acc-hist-titulo"></h3>
+    <div id="acc-hist-cuerpo" style="max-height:60vh; overflow:auto;"></div>
     <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cerrar</button>
 </div></div>
 
@@ -2808,27 +2830,171 @@ function pdfInspeccionAnual() {
 }
 
 // ==================== 7. ACCESOS ====================
+// Fuerza de una contraseña (sin mostrarla): 0 débil, 1 media, 2 fuerte
+function fuerzaClave(p) {
+    p = String(p || ""); let pts = 0;
+    if (p.length >= 8) pts++; if (p.length >= 12) pts++;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) pts++; if (/\d/.test(p)) pts++; if (/[^A-Za-z0-9]/.test(p)) pts++;
+    if (/^(admin|123|password|clave|qwerty)/i.test(p) || p.length < 6) pts = 0;
+    return pts <= 2 ? 0 : pts <= 3 ? 1 : 2;
+}
+const FUERZA_TXT = [["DÉBIL", "#dc2626"], ["MEDIA", "#ea580c"], ["FUERTE", "#16a34a"]];
+function medirClaveForm() {
+    const p = document.getElementById("acc-pass").value, box = document.getElementById("acc-fuerza");
+    if (!p) { box.textContent = ""; return; }
+    const [t, c] = FUERZA_TXT[fuerzaClave(p)]; box.innerHTML = `<span style="color:${c};">Seguridad de la contraseña: ${t}</span>${fuerzaClave(p) < 2 ? " <span style='color:#64748b; font-weight:normal;'>(use 12+ caracteres con mayúsculas, números y símbolos)</span>" : ""}`;
+}
+function generarClaveAcceso() {
+    const cs = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?", a = new Uint32Array(14); crypto.getRandomValues(a);
+    let p = Array.from(a, n => cs[n % cs.length]).join("");
+    if (!/\d/.test(p)) p = p.slice(0, -1) + "7"; if (!/[!@#$%&*?]/.test(p)) p = p.slice(1) + "#";
+    const i = document.getElementById("acc-pass"); i.value = p; i.type = "text"; medirClaveForm();
+}
+const fechaCambioAcc = a => a.fecha_cambio || a.fecha || "";
+function diasDesde(f) { const [d, m, y] = String(f).split("/").map(Number); if (!y) return null; const h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((h - new Date(y, m - 1, d)) / 86400000); }
+function porRotarAcc(a) { const r = Number(a.rotar === undefined ? 180 : a.rotar); if (!r || a.revocado) return false; const d = diasDesde(fechaCambioAcc(a)); return d !== null && d >= r; }
+// Contraseñas iguales usadas en más de una cuenta activa
+function clavesReutilizadas() {
+    const cnt = {}; DB.accesos.filter(a => !a.revocado && a.pass).forEach(a => { cnt[a.pass] = (cnt[a.pass] || 0) + 1; });
+    return new Set(Object.keys(cnt).filter(k => cnt[k] > 1));
+}
+function limpiarFormAcceso() {
+    document.getElementById("form-acc").reset(); document.getElementById("acc-edit").value = ""; document.getElementById("acc-pass").type = "password"; medirClaveForm();
+    document.getElementById("acc-pass").required = true;
+    document.getElementById("acc-form-titulo").textContent = "MATRIZ DE SEGURIDAD";
+    document.getElementById("acc-btn-guardar").textContent = "🔒 Autorizar Acceso";
+    document.getElementById("acc-btn-cancelar").classList.add("hidden");
+}
 function guardarAcceso(e) {
     e.preventDefault();
-    const g = k => document.getElementById("acc-"+k).value.trim();
-    const eqCod = document.getElementById("acc-eq").value, eqObj = DB.equipos.find(x=>x.numero_equipo===eqCod);
-    const respEq = eqObj ? [eqObj.responsable,eqObj.responsable_2,eqObj.responsable_3].filter(Boolean).join(" / ") : "N/A";
-    DB.accesos.unshift({ id:Date.now(), recurso:g("recurso").toUpperCase(), user:g("user"), pass:g("pass"), resp:g("resp").toUpperCase(), crit:g("crit"), tipo:g("tipo"), eq:eqCod, respEq, obs:g("obs").toUpperCase(), fecha:HOY() });
-    guardarDB(); document.getElementById("form-acc").reset(); renderAccesos();
+    const g = k => document.getElementById("acc-" + k).value.trim();
+    const eqCod = document.getElementById("acc-eq").value, eqObj = DB.equipos.find(x => x.numero_equipo === eqCod);
+    const respEq = eqObj ? [eqObj.responsable, eqObj.responsable_2, eqObj.responsable_3].filter(Boolean).join(" / ") : "N/A";
+    const editId = document.getElementById("acc-edit").value, pass = g("pass"), usuario = userActivo ? userActivo.usuario : "";
+    const datos = { recurso: g("recurso").toUpperCase(), user: g("user"), resp: g("resp").toUpperCase(), crit: g("crit"), tipo: g("tipo"), eq: eqCod, respEq, obs: g("obs").toUpperCase(), rotar: Number(g("rotar")) };
+    if (pass && fuerzaClave(pass) === 0 && !confirm("La contraseña es DÉBIL. ¿Guardarla de todos modos?\n(Puede usar 🎲 para generar una segura.)")) return;
+    if (editId) {
+        const a = DB.accesos.find(x => String(x.id) === editId); if (!a) return;
+        (a.historial = a.historial || []).push({ fecha: HOY(), accion: "EDICIÓN", detalle: `${a.recurso} · USUARIO ${a.user} · ${a.crit} · ${a.tipo}${pass && pass !== a.pass ? " · CONTRASEÑA CAMBIADA" : ""}`, usuario });
+        if (pass && pass !== a.pass) { datos.pass = pass; datos.fecha_cambio = HOY(); }
+        Object.assign(a, datos);
+    } else {
+        if (!pass) return alert("Ingrese la contraseña.");
+        const id = DB.accesos.reduce((mx, x) => Math.max(mx, Number(x.id) < 1e6 ? Number(x.id) : 0), 0) + 1;
+        DB.accesos.unshift(Object.assign({ id, pass, fecha: HOY(), fecha_cambio: HOY(), historial: [{ fecha: HOY(), accion: "ALTA", detalle: "ACCESO AUTORIZADO", usuario }] }, datos));
+    }
+    guardarDB(); limpiarFormAcceso(); renderAccesos();
+}
+function editarAcceso() {
+    const a = DB.accesos.find(x => x.id === sel.acc); if (!a) return alert("Seleccione un acceso.");
+    if (a.revocado) return alert("Este acceso está revocado.");
+    const sv = (k, v) => document.getElementById("acc-" + k).value = v ?? "";
+    sv("edit", a.id); sv("recurso", a.recurso); sv("user", a.user); sv("pass", ""); sv("resp", a.resp); sv("crit", a.crit); sv("tipo", a.tipo); sv("eq", a.eq || "N/A"); sv("obs", a.obs); sv("rotar", String(a.rotar === undefined ? 180 : a.rotar));
+    document.getElementById("acc-pass").required = false; document.getElementById("acc-pass").placeholder = "Déjela vacía para no cambiarla"; medirClaveForm();
+    document.getElementById("acc-form-titulo").textContent = "✏️ EDITAR ACCESO";
+    document.getElementById("acc-btn-guardar").textContent = "💾 Guardar Cambios";
+    document.getElementById("acc-btn-cancelar").classList.remove("hidden");
+}
+function cambiarClaveAcceso() {
+    const a = DB.accesos.find(x => x.id === sel.acc); if (!a) return alert("Seleccione un acceso.");
+    if (a.revocado) return alert("Este acceso está revocado.");
+    const nueva = (prompt(`Nueva contraseña para ${a.recurso} (${a.user}).\nDéjelo vacío y presione Aceptar para generar una segura automáticamente:`, "") ?? null);
+    if (nueva === null) return;
+    let p = nueva.trim();
+    if (!p) { generarClaveAcceso(); p = document.getElementById("acc-pass").value; limpiarFormAcceso(); prompt("Contraseña generada (cópiela y cámbiela también en el sistema/recurso):", p); }
+    if (p === a.pass) return alert("Es la misma contraseña actual.");
+    if (fuerzaClave(p) === 0 && !confirm("La nueva contraseña es DÉBIL. ¿Guardarla igual?")) return;
+    (a.historial = a.historial || []).push({ fecha: HOY(), accion: "CAMBIO DE CONTRASEÑA", detalle: `ANTERIOR CAMBIADA EL ${fechaCambioAcc(a) || "—"}`, usuario: userActivo ? userActivo.usuario : "" });
+    a.pass = p; a.fecha_cambio = HOY(); guardarDB(); renderAccesos(); alert("Contraseña actualizada.");
+}
+function revocarAcceso() {
+    const a = DB.accesos.find(x => x.id === sel.acc); if (!a) return alert("Seleccione un acceso.");
+    if (a.revocado) { if (!confirm("Este acceso ya está revocado. ¿Eliminarlo definitivamente del sistema?")) return; DB.accesos = DB.accesos.filter(x => x.id !== a.id); sel.acc = null; guardarDB(); return renderAccesos(); }
+    const mot = (prompt(`Motivo de la revocación de ${a.recurso} (${a.user}):\nEj: salida del personal, cambio de cargo, cuenta eliminada`, "") || "").trim().toUpperCase(); if (!mot) return;
+    a.revocado = { fecha: HOY(), motivo: mot, usuario: userActivo ? userActivo.usuario : "" };
+    (a.historial = a.historial || []).push({ fecha: HOY(), accion: "REVOCADO", detalle: mot, usuario: a.revocado.usuario });
+    guardarDB(); renderAccesos();
+}
+function verHistorialAcceso() {
+    const a = DB.accesos.find(x => x.id === sel.acc); if (!a) return alert("Seleccione un acceso.");
+    const h = (a.historial || []).slice().reverse();
+    document.getElementById("acc-hist-titulo").textContent = `🕘 HISTORIAL — ${a.recurso} (${a.user})`;
+    document.getElementById("acc-hist-cuerpo").innerHTML = h.length ? `<table><thead><tr><th>Fecha</th><th>Acción</th><th>Detalle</th><th>Usuario</th></tr></thead><tbody>${h.map(x => `<tr style="cursor:default;"><td>${esc(x.fecha)}</td><td><b>${esc(x.accion)}</b></td><td style="text-align:left; white-space:normal;">${esc(x.detalle)}</td><td>${esc(x.usuario || "")}</td></tr>`).join("")}</tbody></table>` : `<p style="text-align:center; color:#64748b;">Este acceso no tiene historial (se registró antes de esta mejora).</p>`;
+    document.getElementById("modal-acc-hist").classList.remove("hidden");
+}
+function verClaveAcc(id, btn) {
+    const a = DB.accesos.find(x => x.id === id); if (!a) return;
+    const span = btn.parentNode.querySelector(".acc-clave");
+    if (span.dataset.vis === "1") { span.textContent = "••••••••"; span.dataset.vis = ""; btn.textContent = "👁"; }
+    else { span.textContent = a.pass; span.dataset.vis = "1"; btn.textContent = "🙈"; setTimeout(() => { if (span.dataset.vis === "1") { span.textContent = "••••••••"; span.dataset.vis = ""; btn.textContent = "👁"; } }, 15000); }
+}
+function copiarClaveAcc(id, btn) {
+    const a = DB.accesos.find(x => x.id === id); if (!a) return;
+    (navigator.clipboard ? navigator.clipboard.writeText(a.pass) : Promise.reject()).then(() => { const t = btn.textContent; btn.textContent = "✔"; setTimeout(() => btn.textContent = t, 1200); }).catch(() => prompt("Copie la contraseña:", a.pass));
 }
 function renderAccesos() {
-    const q = document.getElementById("buscar-acc").value.trim().toUpperCase(), tb = document.getElementById("tbody-acc");
-    tb.innerHTML = "";
-    DB.accesos.filter(x => !q || JSON.stringify(x).toUpperCase().includes(q)).forEach(a => {
-        const tr = document.createElement("tr"); if (a.id===sel.acc) tr.classList.add("selected");
-        if (a.crit==="CRÍTICA") tr.classList.add("alerta-roja"); else if (a.crit==="ALTA") tr.classList.add("alerta-naranja");
-        tr.onclick = () => { sel.acc = a.id; renderAccesos(); };
-        tr.innerHTML = `<td>${esc(String(a.id).slice(-4))}</td><td>${esc(a.recurso)}</td><td>${esc(a.user)}</td><td>${esc(a.pass)}</td><td><b>${esc(a.crit)}</b></td><td>${esc(a.tipo)}</td><td>${esc(a.resp)}</td><td>${esc(a.eq)}</td><td>${esc(a.respEq)}</td><td>${esc(a.fecha)}</td>`;
+    const q = document.getElementById("buscar-acc").value.trim().toUpperCase(), tb = document.getElementById("tbody-acc"), filtro = document.getElementById("acc-filtro").value;
+    const reut = clavesReutilizadas(); tb.innerHTML = "";
+    const riesgo = a => !a.revocado && (fuerzaClave(a.pass) === 0 || reut.has(a.pass) || porRotarAcc(a));
+    const lista = DB.accesos.filter(a => {
+        if (filtro === "activos" && a.revocado) return false;
+        if (filtro === "revocados" && !a.revocado) return false;
+        if (filtro === "riesgo" && !riesgo(a)) return false;
+        const { pass, historial, ...vis } = a; return !q || JSON.stringify(vis).toUpperCase().includes(q);
+    });
+    if (!lista.length) tb.innerHTML = `<tr><td colspan="12" style="color:#64748b;">Sin accesos para mostrar</td></tr>`;
+    lista.forEach(a => {
+        const tr = document.createElement("tr"); if (a.id === sel.acc) tr.classList.add("selected");
+        if (a.revocado) tr.classList.add("fila-gris"); else if (a.crit === "CRÍTICA") tr.classList.add("alerta-roja"); else if (a.crit === "ALTA") tr.classList.add("alerta-naranja");
+        tr.onclick = ev => { if (ev.target.closest("button")) return; sel.acc = a.id; renderAccesos(); };
+        const f = fuerzaClave(a.pass), [ft, fc] = FUERZA_TXT[f];
+        const avisos = [`<b style="color:${fc};">${ft}</b>`]; if (reut.has(a.pass) && !a.revocado) avisos.push(`<b style="color:#b91c1c;" title="Esta misma contraseña se usa en otra cuenta">⚠ REPETIDA</b>`);
+        const dias = diasDesde(fechaCambioAcc(a)), rot = porRotarAcc(a);
+        const estado = a.revocado ? `<b style="color:#6b7280;">REVOCADO</b><br><small>${esc(a.revocado.fecha)} · ${esc(a.revocado.motivo)}</small>` : rot ? `<b style="color:#ea580c;">CAMBIAR CLAVE</b>` : `<b style="color:#16a34a;">ACTIVO</b>`;
+        tr.innerHTML = `<td>${esc(String(a.id).slice(-4))}</td><td style="text-align:left;">${esc(a.recurso)}</td><td>${esc(a.user)}</td>
+            <td style="white-space:nowrap;"><span class="acc-clave" style="font-family:monospace;">••••••••</span> <button class="btn" style="background:#4b5563; padding:2px 6px; font-size:10px;" title="Mostrar 15 segundos" onclick="verClaveAcc(${a.id}, this)">👁</button> <button class="btn" style="background:#1c1c1c; padding:2px 6px; font-size:10px;" title="Copiar contraseña" onclick="copiarClaveAcc(${a.id}, this)">📋</button></td>
+            <td>${avisos.join("<br>")}</td><td><b>${esc(a.crit)}</b></td><td>${esc(a.tipo)}</td><td>${esc(a.resp)}</td><td>${esc(a.eq)}</td><td>${esc(a.respEq)}</td>
+            <td>${esc(fechaCambioAcc(a))}${dias !== null ? `<br><small style="color:${rot ? "#ea580c" : "#64748b"};">hace ${dias} días</small>` : ""}</td><td>${estado}</td>`;
         tb.appendChild(tr);
     });
+    const act = DB.accesos.filter(a => !a.revocado);
+    const chip = (t, bg, c) => `<span style="background:${bg}; color:${c}; padding:3px 8px; border-radius:10px; font-size:11px; font-weight:bold;">${t}</span>`;
+    document.getElementById("acc-resumen").innerHTML = chip(`${act.length} activos`, "#e5e7eb", "#111") + chip(`${act.filter(a => a.crit === "CRÍTICA").length} críticos`, "#fee2e2", "#991b1b") +
+        chip(`${act.filter(a => fuerzaClave(a.pass) === 0).length} débiles`, "#fee2e2", "#991b1b") + chip(`${act.filter(a => reut.has(a.pass)).length} repetidas`, "#fef3c7", "#92400e") + chip(`${act.filter(porRotarAcc).length} por cambiar`, "#ffedd5", "#9a3412");
+    document.getElementById("acc-lista-rec").innerHTML = [...new Set(DB.accesos.map(a => a.recurso).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join("");
+    const resp = new Set(DB.accesos.map(a => a.resp)); (DB.equipos || []).forEach(e => [e.responsable, e.responsable_2, e.responsable_3].forEach(r => r && resp.add(r)));
+    document.getElementById("acc-lista-resp").innerHTML = [...resp].filter(Boolean).map(n => `<option value="${esc(n)}">`).join("");
 }
-function revocarAcceso() { if(!sel.acc) return alert("Seleccione un acceso."); if(confirm("¿Revocar acceso?")) { DB.accesos=DB.accesos.filter(x=>x.id!==sel.acc); guardarDB(); renderAccesos(); } }
-function excelAccesos() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(DB.accesos), "ACCESOS"); XLSX.writeFile(wb, "Matriz_Accesos_TIC.xlsx"); }
+function excelAccesos() {
+    const conClaves = confirm("¿Incluir las CONTRASEÑAS en el Excel?\n\nAceptar = con contraseñas (guarde el archivo en un lugar seguro).\nCancelar = sin contraseñas (recomendado para auditoría).");
+    const filas = DB.accesos.map(a => {
+        const f = { ID: a.id, RECURSO: a.recurso, USUARIO: a.user };
+        if (conClaves) f.CONTRASEÑA = a.pass;
+        return Object.assign(f, { SEGURIDAD: FUERZA_TXT[fuerzaClave(a.pass)][0], CRITICIDAD: a.crit, PERMISO: a.tipo, RESPONSABLE_CUENTA: a.resp, EQUIPO: a.eq, RESPONSABLE_EQUIPO: a.respEq, ALTA: a.fecha, ULTIMO_CAMBIO_CLAVE: fechaCambioAcc(a), ESTADO: a.revocado ? `REVOCADO ${a.revocado.fecha} - ${a.revocado.motivo}` : (porRotarAcc(a) ? "CAMBIAR CLAVE" : "ACTIVO"), OBSERVACIONES: a.obs || "" });
+    });
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), "ACCESOS"); XLSX.writeFile(wb, conClaves ? "Matriz_Accesos_TIC_CON_CLAVES.xlsx" : "Matriz_Accesos_TIC.xlsx");
+}
+function pdfAccesos() {
+    const act = DB.accesos.filter(a => !a.revocado), rev = DB.accesos.filter(a => a.revocado), reut = clavesReutilizadas();
+    const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "letter" });
+    dibujarHeaderPDF(doc, "MATRIZ DE CONTROL DE ACCESOS TIC", true);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+    doc.text(`Accesos activos: ${act.length}   ·   Críticos: ${act.filter(a => a.crit === "CRÍTICA").length}   ·   Contraseñas débiles: ${act.filter(a => fuerzaClave(a.pass) === 0).length}   ·   Repetidas: ${act.filter(a => reut.has(a.pass)).length}   ·   Por cambiar: ${act.filter(porRotarAcc).length}   ·   Fecha: ${HOY()}`, 30, 97);
+    const st = { fontSize: 7.5, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.5 }, hd = { fillColor: [28, 28, 28], textColor: [255, 255, 255], fontStyle: "bold" };
+    doc.autoTable({ startY: 105, margin: { left: 30, right: 30 }, head: [["ID", "Recurso", "Usuario", "Seguridad clave", "Criticidad", "Permiso", "Resp. Cuenta", "Equipo", "Último cambio", "Estado"]],
+        body: act.map(a => [a.id, a.recurso, a.user, FUERZA_TXT[fuerzaClave(a.pass)][0] + (reut.has(a.pass) ? " / REPETIDA" : ""), a.crit, a.tipo, a.resp, a.eq, fechaCambioAcc(a), porRotarAcc(a) ? "CAMBIAR CLAVE" : "ACTIVO"]),
+        styles: st, headStyles: hd, didParseCell: d => { if (d.section === "body" && d.column.index === 3 && /DÉBIL|REPETIDA/.test(d.cell.raw)) { d.cell.styles.textColor = [185, 28, 28]; d.cell.styles.fontStyle = "bold"; } } });
+    if (rev.length) {
+        doc.setFontSize(9); doc.text("ACCESOS REVOCADOS", 30, doc.lastAutoTable.finalY + 18);
+        doc.autoTable({ startY: doc.lastAutoTable.finalY + 24, margin: { left: 30, right: 30 }, head: [["ID", "Recurso", "Usuario", "Resp. Cuenta", "Fecha revocación", "Motivo"]], body: rev.map(a => [a.id, a.recurso, a.user, a.resp, a.revocado.fecha, a.revocado.motivo]), styles: st, headStyles: hd });
+    }
+    doc.setFont("helvetica", "italic"); doc.setFontSize(7.5); doc.text("Por seguridad, este reporte no incluye las contraseñas.", 30, doc.lastAutoTable.finalY + 12);
+    let y = doc.lastAutoTable.finalY + 45; if (y > 540) { doc.addPage(); y = 120; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+    doc.text("___________________________\nELABORADO POR:\nENCARGADO DE SISTEMAS", 180, y, { align: "center" });
+    doc.text("___________________________\nREVISADO Y APROBADO POR:\nGERENCIA GENERAL", 560, y, { align: "center" });
+    doc.save("Matriz_Accesos_TIC.pdf");
+}
 
 // ==================== 8. CÁMARAS CCTV ====================
 // Planos (croquis) y fotos de vista se guardan en la nube aparte (tabla imagenes_cctv del Worker),
