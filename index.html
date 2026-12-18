@@ -751,7 +751,28 @@ async function sincronizarConNube() {
     }
 }
 
+let _ultimoCambioLocal = 0;
+// Si el sistema está abierto en varias ventanas, al volver a una se recargan los datos de la nube
+// para que no guarde una versión vieja encima de los cambios hechos en la otra ventana.
+document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !nubeActiva || !userActivo) return;
+    if (Date.now() - _ultimoCambioLocal < 5000) return;
+    if (!(await cargarDBDesdeNube())) return;
+    _solCargadas = false;
+    const vis = document.querySelector(".modulo-vista:not(.hidden)");
+    const mod = vis ? vis.id.replace("modulo-", "") : null;
+    try {
+        if (mod === "equipos") renderEquipos();
+        if (mod === "software") renderSoftware();
+        if (mod === "mantenimiento") { renderSolicitudesPendientes(); renderMantenimiento(); }
+        if (mod === "suministros") renderSuministros();
+        if (mod === "correos") renderCorreos();
+        if (mod === "inspeccion") renderInspecciones();
+        if (mod === "accesos") renderAccesos();
+    } catch (e) {}
+});
 const guardarDB = () => {
+    _ultimoCambioLocal = Date.now();
     try {
         localStorage.setItem("tic_sistema_completo", JSON.stringify(DB));
     } catch (e) {
@@ -1073,14 +1094,16 @@ async function aceptarSolicitud(idSol) {
     alert("Solicitud cargada en el formulario. Complete los demás campos y guarde para cerrar la solicitud.");
 }
 
-async function marcarSolicitudAtendida(idSol) {
+async function marcarSolicitudAtendida(idSol, estado = "REGISTRADA") {
     if (!idSol) return;
     if (nubeActiva) {
-        try { await api("/api/solicitudes/" + Number(idSol), "PATCH", { estado: "ATENDIDA" }); } catch (e) {}
+        try { await api("/api/solicitudes/" + Number(idSol), "PATCH", { estado }); } catch (e) {}
     } else {
         const s = DB.solicitudes_mant.find(x => Number(x.id) === Number(idSol));
-        if (s) { s.estado = "ATENDIDA"; guardarDB(); }
+        if (s) { s.estado = estado; guardarDB(); }
     }
+    // Ya no se muestra como fila amarilla
+    _solAtendidas = _solAtendidas.filter(x => Number(x.id) !== Number(idSol));
 }
 
 // ==================== LOGIN Y USUARIOS ====================
@@ -1701,7 +1724,7 @@ async function guardarMantenimiento(e) {
     if (sumMt.length) desc += ` [SUMINISTROS: ${sumMt.map(x => `${x.nombre} | CANT: ${x.cantidad}`).join("; ")}]`;
     const sumAnteriores = editId ? ((DB.mantenimientos.find(x => x.id === Number(editId)) || {}).suministros || []) : [];
     const eqObj = DB.equipos.find(x => x.numero_equipo === g("equipo") || x.codigo_generado === g("equipo"));
-    const item = { id: editId ? Number(editId) : siguienteIdMantenimiento(), fecha:g("fecha"), fecha_solicitud:(document.getElementById("mt-fecha-sol").value.trim() || g("fecha")), apartado:g("apartado"), equipo:eqObj?eqObj.numero_equipo:g("equipo"), codigo:eqObj?eqObj.codigo_generado:g("equipo"), tipo:g("tipo"), razon:g("razon"), desc, suministros: sumAnteriores.concat(sumMt), obs_user:g("obs-user")||"SERVICIO COMPLETADO CORRECTAMENTE.", solicitante:g("solicitante") };
+    const item = { id: editId ? Number(editId) : siguienteIdMantenimiento(), fecha:g("fecha"), fecha_solicitud:(document.getElementById("mt-fecha-sol").value.trim() || g("fecha")), apartado:g("apartado"), equipo:eqObj?eqObj.numero_equipo:g("equipo"), codigo:eqObj?eqObj.codigo_generado:g("equipo"), tipo:g("tipo"), razon:g("razon"), desc, suministros: sumAnteriores.concat(sumMt), sol_id: solId ? Number(solId) : ((DB.mantenimientos.find(x => x.id === Number(editId)) || {}).sol_id || null), obs_user:g("obs-user")||"SERVICIO COMPLETADO CORRECTAMENTE.", solicitante:g("solicitante") };
     if (editId) { const idx = DB.mantenimientos.findIndex(x=>x.id===Number(editId)); DB.mantenimientos[idx] = item; }
     else DB.mantenimientos.unshift(item);
 
@@ -1727,7 +1750,9 @@ const fechaOrden = f => { const [d, m, a] = fechaSolo(f).split("/"); return (a |
 function filasMantenimiento() {
     const llave = (c, f) => String(c || "").trim().toUpperCase() + "|" + fechaSolo(f);
     const yaRegistradas = new Set(DB.mantenimientos.map(m => llave(m.codigo || m.equipo, m.fecha)));
-    const sol = _solAtendidas.filter(s => !yaRegistradas.has(llave(s.codigo, s.fecha))).map(s => ({
+    DB.mantenimientos.forEach(m => { if (m.fecha_solicitud) yaRegistradas.add(llave(m.codigo || m.equipo, m.fecha_solicitud)); });
+    const solIds = new Set(DB.mantenimientos.map(m => Number(m.sol_id)).filter(Boolean));
+    const sol = _solAtendidas.filter(s => !solIds.has(Number(s.id)) && !yaRegistradas.has(llave(s.codigo, s.fecha))).map(s => ({
         id: "sol-" + s.id, esSolicitud: true, sol: s, fecha: fechaSolo(s.fecha), apartado: "SOLICITUD DE USUARIO",
         codigo: s.codigo, tipo: "ATENDIDA (SIN REGISTRO)", razon: s.razon, desc: "Solicitado por: " + (s.responsable || ""), solicitante: s.responsable
     }));
@@ -1751,7 +1776,7 @@ function solicitudSeleccionada() { return typeof sel.mt === "string" && sel.mt.s
 function editarMantenimiento() {
     const so = solicitudSeleccionada();
     if (so) {
-        document.getElementById("mt-edit-id").value = ""; document.getElementById("mt-sol-id").value = "";
+        document.getElementById("mt-edit-id").value = ""; document.getElementById("mt-sol-id").value = so.id;
         document.getElementById("mt-fecha-sol").value = fechaSolo(so.fecha); document.getElementById("mt-fecha").value = HOY(); document.getElementById("mt-equipo").value = so.codigo;
         document.getElementById("mt-solicitante").value = so.responsable || ""; document.getElementById("mt-razon").value = so.razon || "";
         document.getElementById("btn-save-maint").textContent = "🔧 Registrar Mantenimiento de esta Solicitud";
@@ -1767,7 +1792,12 @@ function editarMantenimiento() {
 }
 function eliminarMantenimiento() {
     if (!sel.mt) return alert("Seleccione un registro.");
-    if (solicitudSeleccionada()) return alert("Esta fila es una solicitud de usuario atendida. No se elimina desde aquí; use Editar para registrar su mantenimiento.");
+    const so = solicitudSeleccionada();
+    if (so) {
+        if (!confirm(`¿Descartar esta solicitud (${so.codigo} - ${so.razon})?\nUse esto para solicitudes repetidas o de prueba. Ya no aparecerá en la tabla.`)) return;
+        marcarSolicitudAtendida(so.id, "DESCARTADA").then(() => { sel.mt = null; renderMantenimiento(); });
+        return;
+    }
     const mot = prompt("¿Por qué desea eliminar este registro?"); if (!mot) return;
     DB.mantenimientos = DB.mantenimientos.filter(x => x.id!==sel.mt); guardarDB(); renderMantenimiento();
 }
