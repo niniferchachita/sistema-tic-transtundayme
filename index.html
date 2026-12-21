@@ -48,6 +48,40 @@
         #pantalla-carga .barra { width: 220px; height: 5px; background: #eee; border-radius: 3px; overflow: hidden; }
         #pantalla-carga .barra::after { content: ""; display: block; width: 40%; height: 100%; background: var(--tt-rojo); animation: ttcarga 1s ease-in-out infinite; }
         @keyframes ttcarga { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+        /* ===== MENÚ PRINCIPAL (tablero) ===== */
+        .menu-wrap { max-width: 1120px; margin: 14px auto 24px; }
+        .menu-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px 24px; border-radius: 14px; color: #fff;
+            background: radial-gradient(circle at 92% -20%, rgba(230,60,44,.55) 0%, rgba(230,60,44,0) 45%), linear-gradient(120deg, #111 0%, #262626 60%, #3a1410 100%); box-shadow: 0 8px 24px rgba(0,0,0,.25); position: relative; overflow: hidden; animation: menuEntra .45s ease both; }
+        .menu-hero::after { content: "TT"; position: absolute; right: -10px; bottom: -48px; font-size: 170px; font-weight: 900; font-style: italic; color: rgba(255,255,255,.04); pointer-events: none; }
+        .menu-saludo { font-size: 22px; font-weight: 800; letter-spacing: .3px; }
+        .menu-fecha { font-size: 12.5px; color: #d4d4d4; margin-top: 4px; }
+        .menu-kpis { display: flex; gap: 10px; flex-wrap: wrap; z-index: 1; }
+        .menu-kpi { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 8px 14px; min-width: 104px; cursor: pointer; transition: .2s; backdrop-filter: blur(4px); }
+        .menu-kpi:hover { background: rgba(230,60,44,.35); transform: translateY(-2px); }
+        .menu-kpi b { display: block; font-size: 22px; line-height: 1.1; }
+        .menu-kpi span { font-size: 10.5px; color: #e5e5e5; text-transform: uppercase; letter-spacing: .4px; }
+        .menu-kpi.alerta b { color: #ff8a7a; }
+        .grid-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 18px 0 0; max-width: none; }
+        .menu-card { position: relative; text-align: left; border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; padding: 16px 16px 14px; cursor: pointer; overflow: hidden;
+            box-shadow: 0 3px 10px rgba(0,0,0,.06); transition: transform .2s, box-shadow .2s, border-color .2s; animation: menuEntra .45s ease both; font-family: inherit; color: #1c1c1c; min-height: 150px; display: flex; flex-direction: column; }
+        .menu-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #1c1c1c; transition: .2s; }
+        .menu-card:hover { transform: translateY(-4px); box-shadow: 0 12px 26px rgba(0,0,0,.14); border-color: #e63c2c; }
+        .menu-card:hover::before { background: #e63c2c; width: 7px; }
+        .menu-card .mc-icono { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 23px; background: linear-gradient(135deg, #1c1c1c, #3a3a3a); box-shadow: 0 4px 10px rgba(0,0,0,.2); transition: .25s; }
+        .menu-card:hover .mc-icono { background: linear-gradient(135deg, #e63c2c, #b8261a); transform: rotate(-6deg) scale(1.06); }
+        .menu-card .mc-titulo { font-size: 15px; font-weight: 800; margin-top: 10px; }
+        .menu-card .mc-desc { font-size: 11.5px; color: #6b7280; margin-top: 2px; }
+        .menu-card .mc-stat { margin-top: auto; padding-top: 10px; font-size: 11.5px; font-weight: bold; color: #374151; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .menu-card .mc-flecha { color: #e63c2c; font-size: 16px; opacity: 0; transform: translateX(-6px); transition: .2s; }
+        .menu-card:hover .mc-flecha { opacity: 1; transform: translateX(0); }
+        .menu-card .mc-alerta { position: absolute; top: 12px; right: 12px; background: #e63c2c; color: #fff; border-radius: 12px; padding: 2px 9px; font-size: 11px; font-weight: bold; box-shadow: 0 2px 6px rgba(230,60,44,.45); }
+        .menu-card .mc-alerta.naranja { background: #ea580c; box-shadow: 0 2px 6px rgba(234,88,12,.4); }
+        .menu-card .mc-alerta.pulso { animation: pulsoAlerta 1.6s infinite; }
+        .menu-card .mc-barra { height: 5px; background: #e5e7eb; border-radius: 3px; overflow: hidden; margin-top: 6px; }
+        .menu-card .mc-barra i { display: block; height: 100%; background: linear-gradient(90deg, #1c1c1c, #e63c2c); }
+        @keyframes menuEntra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        @keyframes pulsoAlerta { 0%, 100% { box-shadow: 0 0 0 0 rgba(230,60,44,.6); } 50% { box-shadow: 0 0 0 7px rgba(230,60,44,0); } }
+        @media (max-width: 900px) { .grid-menu { grid-template-columns: repeat(2, 1fr); } .menu-hero { padding: 16px; } }
         /* La tabla se desplaza sola; el buscador y los botones de arriba quedan fijos */
         .panel-tabla.con-scroll { display: flex; flex-direction: column; overflow: hidden; }
         .panel-tabla.con-scroll > * { flex-shrink: 0; }
@@ -275,15 +309,15 @@
     </div>
 
     <!-- MENÚ PRINCIPAL -->
-    <div id="vista-menu" class="grid-menu">
-        <button class="menu-btn" onclick="abrirModulo('equipos')">📦 Gestión de<br>Equipos</button>
-        <button class="menu-btn" onclick="abrirModulo('software')">💿 Licencias de<br>Software</button>
-        <button class="menu-btn" onclick="abrirModulo('mantenimiento')" style="position:relative;">🔧 Soporte y<br>Mantenimiento<span id="badge-sol-menu" class="hidden" style="position:absolute; top:8px; right:10px; background:#e63c2c; color:#fff; border:2px solid #fff; border-radius:12px; min-width:24px; padding:2px 7px; font-size:12px; line-height:16px;"></span></button>
-        <button class="menu-btn" onclick="abrirModulo('suministros')">🛒 Almacén e<br>Insumos TIC</button>
-        <button class="menu-btn" onclick="abrirModulo('correos')">📧 Correos<br>Institucionales</button>
-        <button class="menu-btn" onclick="abrirModulo('inspeccion')">🔍 Inspección<br>Anual MUTA</button>
-        <button class="menu-btn" onclick="abrirModulo('accesos')">🔐 Control de<br>Accesos</button>
-        <button class="menu-btn" onclick="abrirModulo('camaras')">📹 Control de<br>Cámaras CCTV</button>
+    <div id="vista-menu" class="menu-wrap">
+        <div class="menu-hero">
+            <div>
+                <div class="menu-saludo" id="menu-saludo">Bienvenido</div>
+                <div class="menu-fecha" id="menu-fecha"></div>
+            </div>
+            <div class="menu-kpis" id="menu-kpis"></div>
+        </div>
+        <div class="grid-menu" id="menu-tarjetas"></div>
     </div>
 
     <!-- ==================== 1. GESTIÓN DE EQUIPOS ==================== -->
@@ -1316,7 +1350,7 @@ async function obtenerSolicitudesPendientes() {
 async function renderSolicitudesPendientes() {
     const pendientes = await obtenerSolicitudesPendientes();
     // Actualiza el contador del menú y el aviso al atender una solicitud
-    const badge = document.getElementById("badge-sol-menu"); if (badge) { badge.textContent = pendientes.length; badge.classList.toggle("hidden", !pendientes.length); }
+    const badge = document.getElementById("badge-sol-menu"); if (badge) { badge.textContent = `${pendientes.length} pendiente(s)`; badge.classList.toggle("hidden", !pendientes.length); }
     if (!pendientes.length) document.getElementById("aviso-solicitudes")?.remove();
     _solPendAnterior = pendientes.length; document.title = (pendientes.length ? `(${pendientes.length}) ` : "") + document.title.replace(/^\(\d+\)\s*/, "");
     const panel = document.getElementById("panel-solicitudes-pendientes");
@@ -1386,7 +1420,7 @@ function cambiarArea(a) {
 }
 function entrarAlSistema(f, area) {
     userActivo = f;
-    window._areaActiva = area;
+    window._areaActiva = area; setTimeout(() => { try { renderMenu(); } catch (e) {} }, 50);
     setTimeout(revisarAvisoRespaldo, 800); setTimeout(revisarAvisoLicencias, 900); setTimeout(iniciarAvisoSolicitudes, 1000);
     document.getElementById("vista-login").classList.add("hidden");
     if (area === "salud") {
@@ -1477,7 +1511,7 @@ async function leerFoto(e, k) {
     fotosTemp[k] = out; infoFotos(k);
 }
 function cerrarModales() { document.querySelectorAll(".modal-bg").forEach(m => m.classList.add("hidden")); }
-function volverMenu() { try { sessionStorage.removeItem("tic_modulo"); } catch (e) {} document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); }
+function volverMenu() { try { sessionStorage.removeItem("tic_modulo"); } catch (e) {} document.querySelectorAll(".modulo-vista").forEach(m => m.classList.add("hidden")); document.getElementById("vista-menu").classList.remove("hidden"); try { renderMenu(); } catch (e) {} }
 function abrirModulo(mod) {
     // Se recuerda en qué apartado estaba, para volver ahí al recargar la página (F5)
     try { sessionStorage.setItem("tic_modulo", mod); } catch (e) {}
@@ -2047,15 +2081,52 @@ function renderSoftware() {
     document.getElementById("sw-resumen").innerHTML = chip(`${act.length} activas`, "#e5e7eb", "#111") + chip(`${venc} vencidas`, "#fee2e2", "#991b1b") + chip(`${porv} por vencer`, "#ffedd5", "#9a3412") + (ndup ? chip(`${ndup} con clave repetida`, "#fef3c7", "#92400e") : "");
     document.getElementById("sw-lista-nombres").innerHTML = [...new Set(DB.software.map(s => s.nombre).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join("");
 }
+// ===== MENÚ PRINCIPAL: tarjetas con datos en vivo =====
+function renderMenu() {
+    const cont = document.getElementById("menu-tarjetas"); if (!cont || !userActivo) return;
+    const h = new Date().getHours(), saludo = h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+    const nombre = String(userActivo.nombre || userActivo.usuario || "").toUpperCase();
+    document.getElementById("menu-saludo").textContent = `${saludo}, ${nombre} 👋`;
+    const f = new Date(), fecha = f.toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    document.getElementById("menu-fecha").textContent = `${fecha.charAt(0).toUpperCase() + fecha.slice(1)} · ${f.toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" })} · Infraestructura Tecnológica TRANSTUNDAYME S.A.`;
+    const eqs = DB.equipos || [], oper = eqs.filter(e => e.estado !== "BAJA").length, baja = eqs.length - oper;
+    const swAct = (DB.software || []).filter(s => !s.baja), swVenc = swAct.filter(s => estadoSW(s).k === "VENCIDA").length, swPorV = swAct.filter(s => estadoSW(s).k === "POR VENCER").length;
+    const pend = _solPendAnterior || 0, mes = new Date().toLocaleDateString("es-EC", { month: "2-digit", year: "numeric" }).replace("-", "/");
+    const mtMes = (DB.mantenimientos || []).filter(m => String(m.fecha || "").endsWith(mes)).length;
+    const sums = DB.suministros || [], agot = sums.filter(s => estadoSum(s) === "AGOTADO").length, bajoMin = sums.filter(s => estadoSum(s) === "BAJO MÍNIMO").length;
+    const crAct = (DB.correos || []).filter(c => c.estado !== "DESVINCULADO"), crPend = crAct.filter(c => !c.clave_cambiada).length;
+    const anio = String(new Date().getFullYear()), hechos = inspeccionadosDelAnio(anio), insp = eqs.filter(e => e.estado !== "BAJA" && hechos.has(e.numero_equipo)).length, pct = oper ? Math.round(insp * 100 / oper) : 0;
+    const accAct = (DB.accesos || []).filter(a => !a.revocado), reut = clavesReutilizadas(), accRiesgo = accAct.filter(a => fuerzaClave(a.pass) === 0 || reut.has(a.pass) || porRotarAcc(a)).length;
+    const cams = DB.camaras || [], camFalla = cams.filter(c => c.estado && c.estado !== "OPERATIVO" && c.estado !== "BAJA").length;
+    const alerta = (n, txt, naranja, pulso) => n ? `<span class="mc-alerta${naranja ? " naranja" : ""}${pulso ? " pulso" : ""}" title="${esc(txt)}">${n} ${esc(txt)}</span>` : "";
+    const tarjetas = [
+        ["equipos", "📦", "Gestión de Equipos", "Inventario, actas de entrega y etiquetas QR", `${oper} operativos · ${baja} de baja`, ""],
+        ["software", "💿", "Licencias de Software", "Windows, antivirus y suscripciones", `${swAct.length} licencias activas`, alerta(swVenc, "vencidas") || alerta(swPorV, "por vencer", true)],
+        ["mantenimiento", "🔧", "Soporte y Mantenimiento", "Solicitudes por QR y reportes técnicos", `${mtMes} mantenimiento(s) este mes`, `<span id="badge-sol-menu" class="mc-alerta pulso${pend ? "" : " hidden"}" title="Solicitudes pendientes">${pend} pendiente(s)</span>`],
+        ["suministros", "🛒", "Almacén e Insumos", "Stock, kardex y solicitud de compra", `${sums.length} insumos en bodega`, alerta(agot, "agotados") || alerta(bajoMin, "bajo mínimo", true)],
+        ["correos", "📧", "Correos Institucionales", "Asignación, actas y desvinculación", `${crAct.length} cuentas activas`, alerta(crPend, "clave sin cambiar", true)],
+        ["inspeccion", "🔍", "Inspección Anual MUTA", "Evaluación anual de equipos IT", `Avance ${anio}: ${insp} de ${oper} (${pct}%)<div class="mc-barra" style="flex-basis:100%;"><i style="width:${pct}%"></i></div>`, ""],
+        ["accesos", "🔐", "Control de Accesos", "Usuarios, permisos y contraseñas", `${accAct.length} accesos activos`, alerta(accRiesgo, "con riesgo", true)],
+        ["camaras", "📹", "Cámaras CCTV", "Planos, ubicación y revisión mensual", `${cams.length} cámara(s) registradas`, alerta(camFalla, "con falla")]
+    ];
+    cont.innerHTML = tarjetas.map(([mod, ico, tit, desc, stat, al], i) => `<button class="menu-card menu-btn-${mod}" style="animation-delay:${i * 45}ms;" onclick="abrirModulo('${mod}')">
+        ${al}<div class="mc-icono">${ico}</div><div class="mc-titulo">${tit}</div><div class="mc-desc">${desc}</div>
+        <div class="mc-stat" style="flex-wrap:wrap;"><span style="flex:1;">${stat.includes("mc-barra") ? stat.replace(/<div class="mc-barra".*$/, "") : stat}</span><span class="mc-flecha">➜</span>${stat.includes("mc-barra") ? stat.match(/<div class="mc-barra".*$/)[0] : ""}</div></button>`).join("");
+    // Indicadores rápidos de arriba
+    const kpi = (n, txt, mod, alertaK) => `<div class="menu-kpi${alertaK && n ? " alerta" : ""}" onclick="abrirModulo('${mod}')"><b>${n}</b><span>${txt}</span></div>`;
+    document.getElementById("menu-kpis").innerHTML = kpi(oper, "Equipos operativos", "equipos") + kpi(pend, "Solicitudes pendientes", "mantenimiento", true) + kpi(swVenc + swPorV, "Licencias por atender", "software", true) + kpi(agot + bajoMin, "Insumos por reponer", "suministros", true);
+}
+setInterval(() => { const m = document.getElementById("vista-menu"); if (m && !m.classList.contains("hidden")) renderMenu(); }, 60000);
+
 // ===== Aviso de solicitudes de mantenimiento pendientes (al entrar y cada 2 minutos) =====
 let _solPendAnterior = null, _timerSolicitudes = null;
 async function revisarAvisoSolicitudes() {
     if (new URLSearchParams(window.location.search).get("solicitud") === "1" || !userActivo || window._areaActiva === "salud") return;
     const pend = await obtenerSolicitudesPendientes(), n = pend.length;
     const badge = document.getElementById("badge-sol-menu");
-    if (badge) { badge.textContent = n; badge.classList.toggle("hidden", !n); }
+    if (badge) { badge.textContent = `${n} pendiente(s)`; badge.classList.toggle("hidden", !n); }
     document.title = (n ? `(${n}) ` : "") + document.title.replace(/^\(\d+\)\s*/, "");
-    if (!n) { document.getElementById("aviso-solicitudes")?.remove(); _solPendAnterior = 0; return; }
+    if (!n) { document.getElementById("aviso-solicitudes")?.remove(); _solPendAnterior = 0; renderMenu(); return; }
     const nuevas = _solPendAnterior !== null && n > _solPendAnterior;
     // Al abrir la página siempre avisa; después, solo si llegó una nueva
     if (_solPendAnterior === null || nuevas || document.getElementById("aviso-solicitudes")) {
@@ -2069,7 +2140,7 @@ async function revisarAvisoSolicitudes() {
             if (nuevas) { b.animate([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 500, iterations: 3 }); try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), o = ctx.createOscillator(); o.frequency.value = 880; o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.15); } catch (e) {} }
         }
     }
-    _solPendAnterior = n;
+    _solPendAnterior = n; renderMenu();
 }
 function iniciarAvisoSolicitudes() {
     _solPendAnterior = null; revisarAvisoSolicitudes();
