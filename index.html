@@ -278,7 +278,7 @@
     <div id="vista-menu" class="grid-menu">
         <button class="menu-btn" onclick="abrirModulo('equipos')">📦 Gestión de<br>Equipos</button>
         <button class="menu-btn" onclick="abrirModulo('software')">💿 Licencias de<br>Software</button>
-        <button class="menu-btn" onclick="abrirModulo('mantenimiento')">🔧 Soporte y<br>Mantenimiento</button>
+        <button class="menu-btn" onclick="abrirModulo('mantenimiento')" style="position:relative;">🔧 Soporte y<br>Mantenimiento<span id="badge-sol-menu" class="hidden" style="position:absolute; top:8px; right:10px; background:#e63c2c; color:#fff; border:2px solid #fff; border-radius:12px; min-width:24px; padding:2px 7px; font-size:12px; line-height:16px;"></span></button>
         <button class="menu-btn" onclick="abrirModulo('suministros')">🛒 Almacén e<br>Insumos TIC</button>
         <button class="menu-btn" onclick="abrirModulo('correos')">📧 Correos<br>Institucionales</button>
         <button class="menu-btn" onclick="abrirModulo('inspeccion')">🔍 Inspección<br>Anual MUTA</button>
@@ -922,12 +922,15 @@ function mostrarAvisoSistema(msg, tipo = "memoria") {
     // Quien abre el QR (usuario final) no necesita ver avisos técnicos de memoria
     if (tipo === "memoria" && new URLSearchParams(window.location.search).get("solicitud") === "1") return;
     const idAviso = "aviso-" + tipo;
+    // Todos los avisos van en una columna abajo a la derecha, uno sobre otro, sin taparse
+    let pila = document.getElementById("pila-avisos");
+    if (!pila) { pila = document.createElement("div"); pila.id = "pila-avisos"; pila.style.cssText = "position:fixed; bottom:12px; right:12px; display:flex; flex-direction:column-reverse; gap:8px; z-index:500; max-width:360px;"; document.body.appendChild(pila); }
     let b = document.getElementById(idAviso);
     if (!b) {
         b = document.createElement("div"); b.id = idAviso;
-        b.style.cssText = "position:fixed; bottom:" + (tipo === "sync" ? "12px" : "72px") + "; right:12px; max-width:340px; background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:bold; z-index:500; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer;";
+        b.style.cssText = "background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:9px 12px; border-radius:8px; font-size:12px; font-weight:bold; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer;";
         b.title = "Clic para ocultar"; b.onclick = () => b.remove();
-        document.body.appendChild(b);
+        pila.appendChild(b);
     }
     b.textContent = msg;
 }
@@ -1312,6 +1315,10 @@ async function obtenerSolicitudesPendientes() {
 
 async function renderSolicitudesPendientes() {
     const pendientes = await obtenerSolicitudesPendientes();
+    // Actualiza el contador del menú y el aviso al atender una solicitud
+    const badge = document.getElementById("badge-sol-menu"); if (badge) { badge.textContent = pendientes.length; badge.classList.toggle("hidden", !pendientes.length); }
+    if (!pendientes.length) document.getElementById("aviso-solicitudes")?.remove();
+    _solPendAnterior = pendientes.length; document.title = (pendientes.length ? `(${pendientes.length}) ` : "") + document.title.replace(/^\(\d+\)\s*/, "");
     const panel = document.getElementById("panel-solicitudes-pendientes");
     const cont = document.getElementById("lista-sol-pendientes");
     document.getElementById("count-sol-pendientes").textContent = pendientes.length;
@@ -1379,7 +1386,8 @@ function cambiarArea(a) {
 }
 function entrarAlSistema(f, area) {
     userActivo = f;
-    setTimeout(revisarAvisoRespaldo, 800); setTimeout(revisarAvisoLicencias, 900);
+    window._areaActiva = area;
+    setTimeout(revisarAvisoRespaldo, 800); setTimeout(revisarAvisoLicencias, 900); setTimeout(iniciarAvisoSolicitudes, 1000);
     document.getElementById("vista-login").classList.add("hidden");
     if (area === "salud") {
         document.getElementById("vista-app").classList.add("hidden");
@@ -1398,7 +1406,7 @@ function entrarAlSistema(f, area) {
         if (lg && DB.formato && !DB.formato.logo) { DB.formato.logo = lg; guardarDB(); }
     } catch (e) {}
 }
-function cerrarSesion() { try { localStorage.removeItem("tic_sesion"); } catch (e) {} userActivo = null; document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-salud").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
+function cerrarSesion() { try { localStorage.removeItem("tic_sesion"); } catch (e) {} userActivo = null; clearInterval(_timerSolicitudes); document.getElementById("aviso-solicitudes")?.remove(); document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-salud").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
 function abrirModalUsuarios() {
     document.getElementById("lbl-user-activo").textContent = `Usuario: ${userActivo.usuario} (${userActivo.rol})`;
     document.getElementById("seccion-crear-usuario").classList.toggle("hidden", userActivo.rol !== "ADMINISTRADOR");
@@ -1524,7 +1532,7 @@ function revisarAvisoRespaldo() {
         : `💾 Han pasado ${dias} días desde el último respaldo (${ult.toLocaleDateString("es-EC")}). Presione el botón verde «Respaldo» y guarde el archivo en OneDrive o en un USB.`;
     mostrarAvisoSistema(txt, "respaldo");
     const b = document.getElementById("aviso-respaldo");
-    if (b) { b.style.bottom = "132px"; b.style.background = "#fee2e2"; b.style.borderColor = "#dc2626"; b.style.color = "#991b1b"; }
+    if (b) { b.style.background = "#fee2e2"; b.style.borderColor = "#dc2626"; b.style.color = "#991b1b"; }
 }
 function importarRespaldoJSON(e) {
     const f = e.target.files[0]; if (!f) return;
@@ -2039,6 +2047,35 @@ function renderSoftware() {
     document.getElementById("sw-resumen").innerHTML = chip(`${act.length} activas`, "#e5e7eb", "#111") + chip(`${venc} vencidas`, "#fee2e2", "#991b1b") + chip(`${porv} por vencer`, "#ffedd5", "#9a3412") + (ndup ? chip(`${ndup} con clave repetida`, "#fef3c7", "#92400e") : "");
     document.getElementById("sw-lista-nombres").innerHTML = [...new Set(DB.software.map(s => s.nombre).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join("");
 }
+// ===== Aviso de solicitudes de mantenimiento pendientes (al entrar y cada 2 minutos) =====
+let _solPendAnterior = null, _timerSolicitudes = null;
+async function revisarAvisoSolicitudes() {
+    if (new URLSearchParams(window.location.search).get("solicitud") === "1" || !userActivo || window._areaActiva === "salud") return;
+    const pend = await obtenerSolicitudesPendientes(), n = pend.length;
+    const badge = document.getElementById("badge-sol-menu");
+    if (badge) { badge.textContent = n; badge.classList.toggle("hidden", !n); }
+    document.title = (n ? `(${n}) ` : "") + document.title.replace(/^\(\d+\)\s*/, "");
+    if (!n) { document.getElementById("aviso-solicitudes")?.remove(); _solPendAnterior = 0; return; }
+    const nuevas = _solPendAnterior !== null && n > _solPendAnterior;
+    // Al abrir la página siempre avisa; después, solo si llegó una nueva
+    if (_solPendAnterior === null || nuevas || document.getElementById("aviso-solicitudes")) {
+        const ult = pend.slice().sort((a, b) => Number(b.id) - Number(a.id))[0];
+        const nom = ult ? (buscarNombreEquipoPorCodigo(ult.codigo) || ult.codigo) : "";
+        mostrarAvisoSistema(`🔔 ${nuevas ? "¡Nueva solicitud de mantenimiento! " : ""}${n} solicitud(es) pendiente(s). Última: ${ult ? `${ult.responsable} — ${nom}: ${String(ult.razon || "").slice(0, 60)}` : ""}. Clic para atender.`, "solicitudes");
+        const b = document.getElementById("aviso-solicitudes");
+        if (b) {
+            b.style.background = "#dbeafe"; b.style.borderColor = "#1d4ed8"; b.style.color = "#1e3a8a"; b.title = "Clic para ir a Soporte y Mantenimiento";
+            b.onclick = () => { b.remove(); abrirModulo("mantenimiento"); };
+            if (nuevas) { b.animate([{ transform: "scale(1)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 500, iterations: 3 }); try { const ctx = new (window.AudioContext || window.webkitAudioContext)(), o = ctx.createOscillator(); o.frequency.value = 880; o.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.15); } catch (e) {} }
+        }
+    }
+    _solPendAnterior = n;
+}
+function iniciarAvisoSolicitudes() {
+    _solPendAnterior = null; revisarAvisoSolicitudes();
+    clearInterval(_timerSolicitudes); _timerSolicitudes = setInterval(revisarAvisoSolicitudes, 120000);
+}
+
 // Aviso al entrar al sistema si hay licencias vencidas o por vencer
 function revisarAvisoLicencias() {
     if (new URLSearchParams(window.location.search).get("solicitud") === "1") return;
@@ -2046,7 +2083,7 @@ function revisarAvisoLicencias() {
     if (!venc.length && !porv.length) { document.getElementById("aviso-licencias")?.remove(); return; }
     const partes = []; if (venc.length) partes.push(`${venc.length} vencida(s)`); if (porv.length) partes.push(`${porv.length} por vencer en ${DIAS_POR_VENCER} días`);
     mostrarAvisoSistema(`💿 Licencias de software: ${partes.join(" y ")}. Revíselas en «Licencias de Software» (clic para ocultar).`, "licencias");
-    const b = document.getElementById("aviso-licencias"); if (b) { b.style.bottom = "192px"; b.style.background = "#ffedd5"; b.style.borderColor = "#ea580c"; b.style.color = "#9a3412"; }
+    const b = document.getElementById("aviso-licencias"); if (b) { b.style.background = "#ffedd5"; b.style.borderColor = "#ea580c"; b.style.color = "#9a3412"; }
 }
 
 function pdfSoftwareGeneral() {
