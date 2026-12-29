@@ -1,6 +1,9 @@
 name = "sistema-tic-api"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+workers_dev = true
+# Las versiones anteriores (que no pedían sesión) no deben quedar accesibles por una dirección propia
+preview_urls = false
 
 # La página del sistema (index.html, salud.js, img/...) se publica desde la carpeta del proyecto.
 # Lo que no se debe publicar está en el archivo .assetsignore de esa carpeta.

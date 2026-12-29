@@ -103,7 +103,7 @@ function leerGrupo(wb, nombre) {
             if (/^\d{9}$/.test(ced)) ced = "0" + ced;   // cédula que Excel guardó como número sin el 0 inicial
             personas.push({
                 tipo,
-                conductor: cond.toUpperCase(),
+                conductor: (tipo === "interno" && window.nombreOficial ? window.nombreOficial(cond, ced) : cond).toUpperCase(),   // personal interno: nombre oficial de Personal
                 cedula: ced,
                 propietario: limpio(tipo === "interno" ? f[c.emp] : f[c.prop]).toUpperCase(),
                 cargo: tipo === "interno" ? limpio(f[c.cargo]).toUpperCase() : "",

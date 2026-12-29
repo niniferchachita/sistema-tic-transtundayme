@@ -1,0 +1,18 @@
+{
+  // Publica el Sistema TIC completo (página + API) en "sistema-tic-api".
+  // Es la misma configuración de worker/wrangler.toml: así da igual si
+  // "npx wrangler deploy" se ejecuta desde esta carpeta o desde "worker".
+  "name": "sistema-tic-api",
+  "main": "worker/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "." },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sistema_tic_db",
+      "database_id": "609c186d-697d-4854-96a4-7b6b53f4ab0b"
+    }
+  ]
+}

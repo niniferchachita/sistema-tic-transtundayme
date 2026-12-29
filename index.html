@@ -336,11 +336,11 @@
                     <label>Color *</label><input type="text" id="eq-color" required placeholder="NEGRO">
                     <label>Estado</label><input type="text" id="eq-estado" value="OPERATIVO">
                     <label>Área Responsable 1 *</label><input type="text" id="eq-area" required>
-                    <label>Responsable 1 *</label><input type="text" id="eq-responsable" required>
+                    <label>Responsable 1 *</label><input type="text" id="eq-responsable" list="lista-personal" required>
                     <label>Área Responsable 2</label><input type="text" id="eq-area_2">
-                    <label>Responsable 2</label><input type="text" id="eq-responsable_2">
+                    <label>Responsable 2</label><input type="text" id="eq-responsable_2" list="lista-personal">
                     <label>Área Responsable 3</label><input type="text" id="eq-area_3">
-                    <label>Responsable 3</label><input type="text" id="eq-responsable_3">
+                    <label>Responsable 3</label><input type="text" id="eq-responsable_3" list="lista-personal">
                     <label>Serie del Producto *</label><input type="text" id="eq-serie" required>
                     <label>Número de Equipo *</label><input type="text" id="eq-numero_equipo" required placeholder="TT0001" title="Se genera automáticamente con el siguiente número disponible">
                     <label>Código de etiqueta ya impresa (opcional)</label><input type="text" id="eq-codigo_fijo" placeholder="Ej: IT_IMPTT105CON-199*" title="Si el equipo ya tiene su etiqueta QR impresa, escriba aquí ese código y el sistema lo mantendrá tal cual">
@@ -462,7 +462,7 @@
                     <label>Razón del Mantenimiento *</label><textarea id="mt-razon" required></textarea>
                     <label>Descripción / Procedimiento *</label><textarea id="mt-desc" required></textarea>
                     <label>Observación para el Usuario</label><textarea id="mt-obs-user"></textarea>
-                    <label>Nombre del Solicitante / Responsable (Firma) *</label><input type="text" id="mt-solicitante" required>
+                    <label>Nombre del Solicitante / Responsable (Firma) *</label><input type="text" id="mt-solicitante" list="lista-personal" required>
                     <button type="submit" id="btn-save-maint" class="btn btn-full" style="background:#1c1c1c;">🔧 Registrar Servicio</button>
                 </form>
             </div>
@@ -565,12 +565,12 @@
                         <div style="flex:1;"><label>Supervisor</label><input type="text" id="cr-sup" list="cr-lista-sup"><datalist id="cr-lista-sup"></datalist></div>
                         <div style="flex:1;"><label>Cargo Supervisor</label><input type="text" id="cr-csup" list="cr-lista-cargo"></div>
                     </div>
-                    <label>Usuario Final 1 *</label><input type="text" id="cr-u1" required>
+                    <label>Usuario Final 1 *</label><input type="text" id="cr-u1" list="lista-personal" required>
                     <div style="display:flex; gap:6px;">
                         <div style="flex:1;"><label>Cédula U1</label><input type="text" id="cr-c1" maxlength="13" oninput="validarCedulaCampo(this)"></div>
                         <div style="flex:1;"><label>Cargo U1</label><input type="text" id="cr-ca1" list="cr-lista-cargo"></div>
                     </div>
-                    <label>Usuario Final 2 (Opcional)</label><input type="text" id="cr-u2">
+                    <label>Usuario Final 2 (Opcional)</label><input type="text" id="cr-u2" list="lista-personal">
                     <div style="display:flex; gap:6px;">
                         <div style="flex:1;"><label>Cédula U2</label><input type="text" id="cr-c2" maxlength="13" oninput="validarCedulaCampo(this)"></div>
                         <div style="flex:1;"><label>Cargo U2</label><input type="text" id="cr-ca2" list="cr-lista-cargo"></div>
@@ -797,7 +797,101 @@
             </div>
         </div>
     </div>
+    <!-- ==================== 9. SOLICITUDES DE HARDWARE / SOFTWARE (QR POR PERSONA) ==================== -->
+    <div id="modulo-solicitudes" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>📝 SOLICITUDES DE HARDWARE / SOFTWARE</b></div>
+        <div id="hs-error" class="error-box hidden"></div>
+
+        <div class="layout-modulo">
+            <div class="panel-tabla">
+                <div class="search-bar"><b>🔍</b><input type="text" id="hs-buscar-sol" placeholder="Buscar persona, área o requerimiento..." oninput="hsRenderSolicitudes()">
+                    <select id="hs-filtro-sol" style="width:auto;" onchange="hsRenderSolicitudes()"><option value="ABIERTAS">Pendientes y autorizadas</option><option value="PENDIENTE">Solo pendientes</option><option value="AUTORIZADA">Autorizadas por entregar</option><option value="ENTREGADA">Entregadas</option><option value="RECHAZADA">Rechazadas</option><option value="ANULADA">Anuladas</option><option value="TODAS">Todas</option></select>
+                    <span id="hs-resumen" style="margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; font-size:11.5px; font-weight:bold;"></span>
+                </div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#1c1c1c;" onclick="hsVerSolicitud()">👁️ Ver y atender</button>
+                    <button class="btn" style="background:#b8261a;" onclick="hsPdfSolicitud()">📄 Formato REG-B-TIC-001 (PDF)</button>
+                    <button class="btn" style="background:#64748b;" onclick="hsCargar()">🔄 Actualizar</button>
+                    <button class="btn" style="background:#10b981; margin-left:auto;" onclick="hsExcel()">📊 Excel</button>
+                </div>
+                <table>
+                    <thead><tr><th>N°</th><th>Fecha</th><th>Solicitante</th><th>Área</th><th>Tipo</th><th>Requerimiento</th><th>Estado</th></tr></thead>
+                    <tbody id="hs-tbody-sol"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ==================== 10. PERSONAL DE LA EMPRESA (NOMBRE OFICIAL ÚNICO Y QR) ==================== -->
+    <div id="modulo-personal" class="modulo-vista hidden">
+        <div class="top-bar"><button class="btn" style="background:#4b5563;" onclick="volverMenu()">⬅ Volver al Menú</button><b>👥 PERSONAL DE LA EMPRESA</b></div>
+        <div id="hs-error-per" class="error-box hidden"></div>
+        <div class="layout-modulo">
+            <div class="panel-form">
+                <h3 id="hs-form-titulo">AGREGAR PERSONA</h3>
+                <form id="hs-form-per" onsubmit="hsGuardarPersona(event)">
+                    <label>Nombres *</label><input type="text" id="hs-nombres" required maxlength="60" oninput="hsVistaNombre()">
+                    <label>Apellidos *</label><input type="text" id="hs-apellidos" required maxlength="60" oninput="hsVistaNombre()">
+                    <div id="hs-vista-nombre" style="font-size:11px; margin-top:4px; color:#475569;"></div>
+                    <label>Cédula</label><input type="text" id="hs-cedula" maxlength="13" oninput="validarCedulaCampo(this)">
+                    <label>Área *</label><input type="text" id="hs-area" required maxlength="80" list="hs-lista-areas"><datalist id="hs-lista-areas"></datalist>
+                    <label>Cargo</label><input type="text" id="hs-cargo" maxlength="80">
+                    <button type="submit" class="btn btn-full" style="background:#1c1c1c;" id="hs-btn-guardar">💾 Guardar persona</button>
+                    <button type="button" class="btn btn-full hidden" style="background:#6b7280;" id="hs-btn-cancelar" onclick="hsLimpiarForm()">✖ Cancelar Edición</button>
+                </form>
+                <hr>
+                <button class="btn btn-full" style="background:#0f766e;" onclick="hsImportarSistema()">📥 Traer de Equipos y Correos</button>
+                <button class="btn btn-full" style="background:#15803d;" onclick="hsEl('hs-excel-in').click()">📥 Traer de un Excel</button>
+                <input type="file" id="hs-excel-in" class="hidden" accept=".xlsx,.xls,.csv" onchange="hsImportarExcel(this.files[0]); this.value='';">
+                <button class="btn btn-full" style="background:#b8261a;" onclick="hsAbrirUnificar()">🔤 Unificar nombres en todo el sistema</button>
+                <div id="hs-qr-box" class="qr-equipo-box hidden">
+                    <div style="font-size:11px; font-weight:bold; margin-bottom:6px;">📱 QR PERSONAL DE SOLICITUDES</div>
+                    <div id="hs-qr-canvas" style="display:inline-block;"></div>
+                    <div id="hs-qr-nombre" style="font-size:11px; font-weight:bold; margin-top:6px;"></div>
+                    <button type="button" class="btn" style="background:#3a3a3a; margin-top:6px;" onclick="hsCopiarEnlace()">🔗 Copiar enlace</button>
+                </div>
+            </div>
+            <div class="panel-tabla">
+                <div class="search-bar"><b>🔍</b><input type="text" id="hs-buscar-per" placeholder="Buscar nombre, cédula, área o cargo..." oninput="hsRenderPersonas()">
+                    <span id="hs-sel-info" style="margin-left:auto; font-size:11px; font-weight:bold; color:#9a3412;"></span>
+                </div>
+                <div class="actions-bar">
+                    <button class="btn" style="background:#3a3a3a;" onclick="hsEditarPersona()">✏️ Editar</button>
+                    <button class="btn" style="background:#b45309;" onclick="hsActivar()" title="Para quien ya no trabaja en la empresa">🚫 Activar / Desactivar</button>
+                    <button class="btn" style="background:#dc2626;" onclick="hsEliminarPersona()">🗑️ Eliminar</button>
+                    <button class="btn" style="background:#ea580c;" onclick="hsPdfTarjetas()">🖨️ Imprimir tarjetas QR</button>
+                    <button class="btn" style="background:#0f766e;" onclick="hsNuevoQR()" title="Si la tarjeta se perdió: el QR anterior deja de funcionar">♻️ Cambiar QR</button>
+                    <button class="btn" style="background:#10b981; margin-left:auto;" onclick="hsExcelPersonal()">📊 Excel</button>
+                </div>
+                <table>
+                    <thead><tr><th><input type="checkbox" id="hs-todos" onclick="hsMarcarTodos(this.checked)" title="Marcar todos los que se ven"></th><th>Nombre oficial</th><th>Cédula</th><th>Área</th><th>Cargo</th><th>Solicitudes</th><th>Estado</th></tr></thead>
+                    <tbody id="hs-tbody-per"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
+<datalist id="lista-personal"></datalist>
+
+<div id="modal-hs-detalle" class="modal-bg hidden"><div class="modal-box" style="width:640px; max-width:96vw;">
+    <h3 id="hs-det-titulo"></h3>
+    <div id="hs-det-cuerpo"></div>
+</div></div>
+<div id="modal-hs-importar" class="modal-bg hidden"><div class="modal-box" style="width:1060px; max-width:97vw;">
+    <h3>REVISAR PERSONAS ANTES DE AGREGARLAS</h3>
+    <p style="font-size:12px; margin:0 0 8px;">Corrija aquí nombres y apellidos: así quedarán en todo el sistema. Use ⇄ si están al revés. Las filas en naranja vienen desmarcadas porque no parecen una persona completa o se parecen a otra.</p>
+    <div style="max-height:56vh; overflow:auto;"><table><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('#hs-imp-tbody [data-k=ok]').forEach(c => c.checked = this.checked)"></th><th>Nombres</th><th></th><th>Apellidos</th><th>Cédula</th><th>Área</th><th>Cargo</th><th>También aparece como</th></tr></thead><tbody id="hs-imp-tbody"></tbody></table></div>
+    <button class="btn btn-full" style="background:#1c1c1c;" onclick="hsImportar()">💾 Agregar las marcadas</button>
+    <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cancelar</button>
+</div></div>
+<div id="modal-hs-unificar" class="modal-bg hidden"><div class="modal-box" style="width:900px; max-width:97vw;">
+    <h3>UNIFICAR NOMBRES EN TODO EL SISTEMA</h3>
+    <p style="font-size:12px; margin:0 0 8px;">Estos nombres están escritos distinto a la lista de Personal. Elija a quién corresponde cada uno; solo se cambian los marcados. Los historiales no se modifican.</p>
+    <div style="max-height:56vh; overflow:auto;"><table><thead><tr><th></th><th>Escrito así</th><th>Dónde</th><th>Nombre oficial</th></tr></thead><tbody id="hs-uni-tbody"></tbody></table></div>
+    <button class="btn btn-full" style="background:#b8261a;" onclick="hsUnificar()">🔤 Cambiar los marcados</button>
+    <button class="btn btn-full" style="background:#6b7280;" onclick="cerrarModales()">Cancelar</button>
+</div></div>
 
 <!-- ==================== MODALES ==================== -->
 <div id="modal-ficha-cam" class="modal-bg hidden"><div class="modal-box" style="width:520px;">
@@ -873,11 +967,11 @@
     <label>Color *</label><input type="text" id="ed-color">
     <label>Estado</label><input type="text" id="ed-estado">
     <label>Área 1 *</label><input type="text" id="ed-area">
-    <label>Responsable 1 *</label><input type="text" id="ed-responsable">
+    <label>Responsable 1 *</label><input type="text" id="ed-responsable" list="lista-personal">
     <label>Área 2</label><input type="text" id="ed-area_2">
-    <label>Responsable 2</label><input type="text" id="ed-responsable_2">
+    <label>Responsable 2</label><input type="text" id="ed-responsable_2" list="lista-personal">
     <label>Área 3</label><input type="text" id="ed-area_3">
-    <label>Responsable 3</label><input type="text" id="ed-responsable_3">
+    <label>Responsable 3</label><input type="text" id="ed-responsable_3" list="lista-personal">
     <label>Serie *</label><input type="text" id="ed-serie">
     <label>N° Equipo *</label><input type="text" id="ed-numero_equipo">
     <label>Código del Equipo (etiqueta QR)</label><input type="text" id="ed-codigo_fijo" placeholder="Déjelo vacío para calcular uno nuevo" title="Este código no cambia aunque edite el área, la serie o el responsable. Cámbielo solo si va a imprimir una etiqueta nueva.">
@@ -901,14 +995,32 @@
 const API_URL = "https://sistema-tic-api.niniferchachita1999.workers.dev";
 const nubeActiva = /^https?:\/\//.test(API_URL);
 async function api(ruta, metodo = "GET", cuerpo, extraHeaders = {}) {
+    const ses = leerSesion(), cabeceras = { ...extraHeaders };
+    if (cuerpo !== undefined) cabeceras["Content-Type"] = "application/json";
+    if (ses && ses.token) cabeceras.Authorization = "Bearer " + ses.token;
     const r = await fetch(API_URL.replace(/\/+$/, "") + ruta, {
         method: metodo,
-        headers: cuerpo !== undefined ? { "Content-Type": "application/json", ...extraHeaders } : extraHeaders,
+        headers: cabeceras,
         body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined
     });
     let datos = null; try { datos = await r.json(); } catch (e) {}
-    if (!r.ok) throw new Error((datos && datos.error) || ("Error " + r.status));
+    if (r.status === 401 && ses && ses.token === (leerSesion() || {}).token) sesionTerminada();
+    if (!r.ok) { const er = new Error((datos && datos.error) || ("Error " + r.status)); er.status = r.status; throw er; }
     return datos;
+}
+// Sesión guardada en este navegador: { u: usuario, token: llave que entrega la nube, area, exp }
+let _sesMem = null;   // copia en memoria, por si el navegador no deja guardar
+function leerSesion() {
+    let s = _sesMem;
+    try { s = JSON.parse(localStorage.getItem("tic_sesion") || "null") || _sesMem; } catch (e) {}
+    return s && s.exp > Date.now() && (s.token || !nubeActiva) ? s : null;
+}
+function guardarSesion(s) { _sesMem = s; try { if (s) localStorage.setItem("tic_sesion", JSON.stringify(s)); else localStorage.removeItem("tic_sesion"); } catch (e) {} }
+// La nube ya no acepta la sesión (venció o cambió la contraseña): se pide ingresar otra vez
+function sesionTerminada() {
+    guardarSesion(null); nubeLista = false;
+    if (userActivo) cerrarSesion();
+    const e = document.getElementById("login-error"); e.textContent = "Su sesión terminó. Vuelva a ingresar."; e.classList.remove("hidden");
 }
 
 const HOY = () => { const d = new Date(); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; };
@@ -1182,7 +1294,7 @@ function cargarLogoSolicitudUsuario() {
             imgSol.classList.add("hidden");
         };
     } else {
-        imgSol.src = "logo.png";
+        imgSol.src = "img/logo_tt.png";
         imgSol.classList.remove("hidden");
         imgSol.onerror = function () {
             imgSol.classList.add("hidden");
@@ -1258,28 +1370,32 @@ window.addEventListener("DOMContentLoaded", () => {
     const restaurarSesion = () => {
         if (esModoQR) return;
         try {
-            const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null");
-            if (ses && ses.exp > Date.now()) {
+            const ses = leerSesion();
+            if (ses) {
                 const f = (DB.usuarios || []).find(x => x.usuario === ses.u);
                 if (f) {
+                    guardarSesion({ ...ses, exp: Date.now() + 7 * 24 * 3600 * 1000 });
                     entrarAlSistema(f, ses.area || "sistemas");
                     // Al recargar (F5) se vuelve al apartado donde estaba
                     let mod = null; try { mod = sessionStorage.getItem("tic_modulo"); } catch (e) {}
                     if (mod && (ses.area || "sistemas") === "sistemas" && document.getElementById("modulo-" + mod)) abrirModulo(mod);
                 }
-            } else if (ses) localStorage.removeItem("tic_sesion");
+            } else guardarSesion(null);
         } catch (e) {}
     };
     // Primero se lee la nube y DESPUÉS se abre la sesión guardada (antes se abría con datos viejos y podía borrar la nube)
     let haySesion = false;
-    try { const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null"); haySesion = !esModoQR && !!(ses && ses.exp > Date.now()); } catch (e) {}
+    haySesion = !esModoQR && !!leerSesion();
     if (haySesion) {
         const pc = document.createElement("div"); pc.id = "pantalla-carga";
         pc.innerHTML = `<img src="img/logo_tt.png" alt="TRANSTUNDAYME S.A."><div class="barra"></div><div class="txt">Cargando el sistema…</div>`;
         document.body.appendChild(pc);
         document.getElementById("vista-login").classList.add("hidden");
     }
-    const cargaInicial = cargarDBDesdeNube();
+    // Sin sesión no se lee la nube. El formulario del QR solo consulta el nombre de su equipo.
+    let detalleQR = "";
+    const cargaInicial = haySesion ? cargarDBDesdeNube() : (esModoQR && nubeActiva && !document.getElementById("sol-equipo").value)
+        ? api("/api/publico/equipo?codigo=" + encodeURIComponent(document.getElementById("sol-codigo").value)).then(r => { detalleQR = r.detalle; }) : Promise.resolve();
     cargaInicial.catch(() => {}).finally(() => {
         restaurarSesion();
         document.getElementById("pantalla-carga")?.remove();
@@ -1289,7 +1405,7 @@ window.addEventListener("DOMContentLoaded", () => {
     cargaInicial.then(() => {
         if (esModoQR) {
             cargarLogoSolicitudUsuario();
-            if (!document.getElementById("sol-equipo").value) mostrarNombreEquipoSolicitud(buscarNombreEquipoPorCodigo(document.getElementById("sol-codigo").value));
+            if (!document.getElementById("sol-equipo").value) mostrarNombreEquipoSolicitud(detalleQR || buscarNombreEquipoPorCodigo(document.getElementById("sol-codigo").value));
             if (!document.getElementById("sol-equipo").value) document.getElementById("sol-equipo-box").classList.add("hidden");
         }
     }).catch(() => { if (esModoQR && !document.getElementById("sol-equipo").value) document.getElementById("sol-equipo-box").classList.add("hidden"); });
@@ -1378,7 +1494,7 @@ async function aceptarSolicitud(idSol) {
     document.getElementById("mt-fecha").value = HOY();
     document.getElementById("mt-fecha-sol").value = fechaSolo(s.fecha);
     document.getElementById("mt-equipo").value = s.codigo;
-    document.getElementById("mt-solicitante").value = s.responsable;
+    document.getElementById("mt-solicitante").value = window.nombreOficial ? nombreOficial(s.responsable) : s.responsable;
     document.getElementById("mt-razon").value = s.razon;
     document.getElementById("btn-save-maint").textContent = "🔧 Completar y Registrar Mantenimiento";
     alert("Solicitud cargada en el formulario. Complete los demás campos y guarde para cerrar la solicitud.");
@@ -1398,12 +1514,24 @@ async function marcarSolicitudAtendida(idSol, estado = "REGISTRADA") {
 
 // ==================== LOGIN Y USUARIOS ====================
 async function iniciarSesion() {
-    await cargarDBDesdeNube();
     const u = document.getElementById("login-user").value.trim(), p = document.getElementById("login-pass").value.trim();
+    const error = t => { const e = document.getElementById("login-error"); e.textContent = t; e.classList.remove("hidden"); };
+    const sesion = { u, area: areaElegida, exp: Date.now() + 7 * 24 * 3600 * 1000 };
+    if (nubeActiva) {
+        // La contraseña la comprueba la nube; solo entonces entrega los datos
+        try {
+            const r = await api("/api/login", "POST", { usuario: u, contrasena: p });
+            if (r.token) guardarSesion({ ...sesion, token: r.token });
+            if (!(await cargarDBDesdeNube()) && r.token) { guardarSesion(null); return error("No se pudieron leer los datos de la nube. Intente otra vez."); }
+        } catch (e) {
+            if (e.status) return error(e.message);
+            // Sin internet: se puede entrar con los datos guardados en este computador (no se sube nada)
+        }
+    }
     const f = DB.usuarios.find(x => x.usuario === u && x.contrasena === p);
-    if (!f) { const e = document.getElementById("login-error"); e.textContent = "Usuario o contraseña incorrectos."; e.classList.remove("hidden"); return; }
+    if (!f) return error("Usuario o contraseña incorrectos.");
     document.getElementById("login-error").classList.add("hidden");
-    try { localStorage.setItem("tic_sesion", JSON.stringify({ u: f.usuario, area: areaElegida, exp: Date.now() + 7 * 24 * 3600 * 1000 })); } catch (e) {}
+    if (!nubeActiva) guardarSesion(sesion);
     entrarAlSistema(f, areaElegida);
 }
 // ===== Selección de área al ingresar (Sistemas / Salud TT) =====
@@ -1415,7 +1543,7 @@ function elegirArea(a) {
 }
 function cambiarArea(a) {
     areaElegida = a;
-    try { const ses = JSON.parse(localStorage.getItem("tic_sesion") || "null"); if (ses) { ses.area = a; localStorage.setItem("tic_sesion", JSON.stringify(ses)); } } catch (e) {}
+    const ses = leerSesion(); if (ses) guardarSesion({ ...ses, area: a });
     entrarAlSistema(userActivo, a);
 }
 function entrarAlSistema(f, area) {
@@ -1440,7 +1568,7 @@ function entrarAlSistema(f, area) {
         if (lg && DB.formato && !DB.formato.logo) { DB.formato.logo = lg; guardarDB(); }
     } catch (e) {}
 }
-function cerrarSesion() { try { localStorage.removeItem("tic_sesion"); } catch (e) {} userActivo = null; clearInterval(_timerSolicitudes); document.getElementById("aviso-solicitudes")?.remove(); document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-salud").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
+function cerrarSesion() { if (nubeActiva && leerSesion()) api("/api/logout", "POST").catch(() => {}); guardarSesion(null); nubeLista = false; userActivo = null; clearInterval(_timerSolicitudes); document.getElementById("aviso-solicitudes")?.remove(); window.hsOlvidar?.(); document.getElementById("login-pass").value = ""; document.getElementById("vista-app").classList.add("hidden"); document.getElementById("vista-salud").classList.add("hidden"); document.getElementById("vista-login").classList.remove("hidden"); volverMenu(); }
 function abrirModalUsuarios() {
     document.getElementById("lbl-user-activo").textContent = `Usuario: ${userActivo.usuario} (${userActivo.rol})`;
     document.getElementById("seccion-crear-usuario").classList.toggle("hidden", userActivo.rol !== "ADMINISTRADOR");
@@ -1450,7 +1578,8 @@ function cambiarContrasena() {
     const a = document.getElementById("pass-actual").value.trim(), n = document.getElementById("pass-nueva").value.trim(), c = document.getElementById("pass-conf").value.trim();
     if (a !== userActivo.contrasena) return alert("Contraseña actual incorrecta.");
     if (n.length < 5 || n !== c) return alert("Verifique la nueva contraseña (mínimo 5 caracteres).");
-    userActivo.contrasena = n; guardarDB(); alert("Contraseña actualizada."); cerrarModales();
+    const yo = DB.usuarios.find(x => x.usuario === userActivo.usuario); if (!yo) return alert("No se encontró su usuario. Recargue la página.");
+    yo.contrasena = n; userActivo = yo; guardarDB(); alert("Contraseña actualizada."); cerrarModales();
 }
 function crearUsuario() {
     const u = document.getElementById("new-user").value.trim().toLowerCase(), p = document.getElementById("new-pass").value.trim();
@@ -1527,6 +1656,7 @@ function abrirModulo(mod) {
     if (mod==="inspeccion") { if (!document.getElementById("insp-edit").value) document.getElementById("insp-fecha").value = HOY(); cambiarEquipoInspeccion(); renderInspecciones(); }
     if (mod==="accesos") renderAccesos();
     if (mod==="camaras") { iniciarCamaras(); }
+    if (mod==="solicitudes" || mod==="personal") hsIniciar();
 }
 function poblarSelectsEquipos() {
     const activos = DB.equipos.filter(x => x.estado !== "BAJA");
@@ -1549,7 +1679,10 @@ async function exportarRespaldoJSON() {
     DB.ultimo_respaldo = { fecha: new Date().toISOString(), usuario: userActivo ? userActivo.usuario : "" };
     // También van los planos y fotos de Cámaras CCTV, que se guardan aparte
     try { await cargarImagenesCCTV(true); } catch (e) {}
-    const blob = new Blob([JSON.stringify(Object.assign({}, DB, { _imagenes_cctv: IMG_CCTV }), null, 2)], { type: "application/json" });
+    // Y las personas con QR y sus solicitudes de hardware/software
+    let _solicitudes_hs = null;
+    try { _solicitudes_hs = await hsApi("/api/hs/todo?firmas=1"); } catch (e) { alert("Aviso: el respaldo se descargará SIN las solicitudes de hardware/software, porque no se pudieron leer: " + e.message); }
+    const blob = new Blob([JSON.stringify(Object.assign({}, DB, { _imagenes_cctv: IMG_CCTV }, _solicitudes_hs ? { _solicitudes_hs } : {}), null, 2)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Respaldo_TIC_${HOY().replace(/\//g,'-')}.json`; a.click();
     guardarDB();
     document.getElementById("aviso-respaldo")?.remove();
@@ -1585,8 +1718,16 @@ function importarRespaldoJSON(e) {
             const conteo = k => Array.isArray(parsed[k]) ? parsed[k].length : 0;
             if (!confirm(`Se reemplazarán TODOS los datos actuales por el respaldo (${conteo("equipos")} equipos, ${conteo("mantenimientos")} mantenimientos, ${conteo("correos")} correos). ¿Continuar?`)) return;
             const imgs = parsed._imagenes_cctv; delete parsed._imagenes_cctv;
+            const solHS = parsed._solicitudes_hs; delete parsed._solicitudes_hs;
+            // Se restaura antes de cambiar los usuarios, porque usa la sesión actual
+            if (solHS) { try { await hsRestaurar(solHS); } catch (e) { alert("No se pudieron restaurar las solicitudes de hardware/software: " + e.message); } }
             DB = normalizarDB(parsed);
             guardarDB();
+            // Se espera a que todo (también las fotos, que van de 10 en 10) llegue a la nube antes de recargar
+            clearTimeout(_syncTimer);
+            const faltan = () => (DB.equipos || []).filter(eq => fotosEnNube[String(eq.id)] !== firmaFotos(eq)).length;
+            for (let antes = Infinity; ; ) { await sincronizarConNube(); clearTimeout(_syncTimer); const n = faltan(); if (!n || n >= antes) break; antes = n; }
+            if (document.getElementById("aviso-sync")) return alert("El respaldo se cargó en este computador, pero NO se pudo guardar en la nube. No recargue la página y vuelva a intentarlo.");
             if (imgs && typeof imgs === "object") { for (const [id, data] of Object.entries(imgs)) { try { await guardarImagenCCTV(id, "", data); } catch (e) {} } }
             alert("Respaldo restaurado con éxito.");
             location.reload();
@@ -2107,7 +2248,9 @@ function renderMenu() {
         ["correos", "📧", "Correos Institucionales", "Asignación, actas y desvinculación", `${crAct.length} cuentas activas`, alerta(crPend, "clave sin cambiar", true)],
         ["inspeccion", "🔍", "Inspección Anual MUTA", "Evaluación anual de equipos IT", `Avance ${anio}: ${insp} de ${oper} (${pct}%)<div class="mc-barra" style="flex-basis:100%;"><i style="width:${pct}%"></i></div>`, ""],
         ["accesos", "🔐", "Control de Accesos", "Usuarios, permisos y contraseñas", `${accAct.length} accesos activos`, alerta(accRiesgo, "con riesgo", true)],
-        ["camaras", "📹", "Cámaras CCTV", "Planos, ubicación y revisión mensual", `${cams.length} cámara(s) registradas`, alerta(camFalla, "con falla")]
+        ["camaras", "📹", "Cámaras CCTV", "Planos, ubicación y revisión mensual", `${cams.length} cámara(s) registradas`, alerta(camFalla, "con falla")],
+        ["solicitudes", "📝", "Solicitudes HW / SW", "Pedidos de hardware y software con QR personal", window.hsTextoMenu ? hsTextoMenu() : "", alerta(window.hsPendientes ? hsPendientes() : 0, "pendiente(s)", false, true)],
+        ["personal", "👥", "Personal", "Nombre oficial de cada persona y su QR", window.hsTextoPersonal ? hsTextoPersonal() : "", ""]
     ];
     cont.innerHTML = tarjetas.map(([mod, ico, tit, desc, stat, al], i) => `<button class="menu-card menu-btn-${mod}" style="animation-delay:${i * 45}ms;" onclick="abrirModulo('${mod}')">
         ${al}<div class="mc-icono">${ico}</div><div class="mc-titulo">${tit}</div><div class="mc-desc">${desc}</div>
@@ -2144,7 +2287,8 @@ async function revisarAvisoSolicitudes() {
 }
 function iniciarAvisoSolicitudes() {
     _solPendAnterior = null; revisarAvisoSolicitudes();
-    clearInterval(_timerSolicitudes); _timerSolicitudes = setInterval(revisarAvisoSolicitudes, 120000);
+    clearInterval(_timerSolicitudes); _timerSolicitudes = setInterval(() => { revisarAvisoSolicitudes(); window.hsRevisarAviso?.(); }, 120000);
+    window.hsRevisarAviso?.(true);
 }
 
 // Aviso al entrar al sistema si hay licencias vencidas o por vencer
@@ -2280,7 +2424,7 @@ function editarMantenimiento() {
     if (so) {
         document.getElementById("mt-edit-id").value = ""; document.getElementById("mt-sol-id").value = so.id;
         document.getElementById("mt-fecha-sol").value = fechaSolo(so.fecha); document.getElementById("mt-fecha").value = HOY(); document.getElementById("mt-equipo").value = so.codigo;
-        document.getElementById("mt-solicitante").value = so.responsable || ""; document.getElementById("mt-razon").value = so.razon || "";
+        document.getElementById("mt-solicitante").value = window.nombreOficial ? nombreOficial(so.responsable) : (so.responsable || ""); document.getElementById("mt-razon").value = so.razon || "";
         document.getElementById("btn-save-maint").textContent = "🔧 Registrar Mantenimiento de esta Solicitud";
         return alert("Solicitud cargada en el formulario. Complete el tipo de trabajo, la descripción y guarde para registrarla como mantenimiento.");
     }
@@ -2725,10 +2869,11 @@ function editarCorreo() {
 }
 function reasignarCorreo() {
     const c = DB.correos.find(x => x.id === sel.cr); if (!c) return alert("Seleccione un correo.");
-    const nom = (prompt(`Reasignar ${c.correo}\nActualmente: ${[c.u1, c.u2].filter(Boolean).join(" / ")}\n\nNombre completo de la NUEVA persona:`, "") || "").trim().toUpperCase(); if (!nom) return;
-    const ced = (prompt("Cédula de la nueva persona:", "") || "").trim();
+    let nom = (prompt(`Reasignar ${c.correo}\nActualmente: ${[c.u1, c.u2].filter(Boolean).join(" / ")}\n\nNombre completo de la NUEVA persona:`, "") || "").trim().toUpperCase(); if (!nom) return;
+    const per = window.hsBuscar ? hsBuscar(nom) : null; if (per) nom = per.nombre;   // nombre oficial de Personal
+    const ced = (prompt(`Cédula de ${nom}:`, (per && per.cedula) || "") || "").trim();
     if (ced && !cedulaValida(ced) && !confirm("La cédula no parece válida. ¿Continuar?")) return;
-    const cargo = (prompt("Cargo de la nueva persona:", c.ca1 || "") || "").trim().toUpperCase();
+    const cargo = (prompt("Cargo de la nueva persona:", (per && per.cargo) || c.ca1 || "") || "").trim().toUpperCase();
     const clave = (prompt("Nueva contraseña inicial (cámbiela en Google Workspace):", "") || "").trim();
     (c.historial = c.historial || []).push({ fecha: HOY(), accion: "REASIGNACIÓN", detalle: `DE ${[c.u1, c.u2].filter(Boolean).join(" / ")} (C.I. ${[c.c1, c.c2].filter(Boolean).join(" / ") || "—"}) A ${nom}`, usuario: userActivo ? userActivo.usuario : "" });
     Object.assign(c, { u1: nom, c1: ced, ca1: cargo, u2: "", c2: "", ca2: "", f_act: HOY(), estado: "ACTIVO", clave_cambiada: false });
@@ -3629,7 +3774,8 @@ async function pdfCamaras() {
     doc.save("Reporte_CCTV_Transtundayme.pdf");
 }
 </script>
-<script src="salud.js?v=20261216k"></script>
+<script src="salud.js?v=20261229a"></script>
+<script src="solicitudes.js?v=20261229b"></script>
 <script>
 // ===== Instalar como app de escritorio (PWA) =====
 let avisoInstalar = null;

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Solicitud de hardware y software - TRANSTUNDAYME S.A.</title>
+<link rel="icon" type="image/png" href="img/app_icono_192.png">
+<style>
+* { box-sizing: border-box; font-family: Arial, sans-serif; }
+body { margin: 0; background: #f3f4f6; color: #1c1c1c; }
+main { max-width: 540px; margin: 0 auto; padding: 14px 14px 40px; }
+header { background: #fff; border-top: 6px solid #e63c2c; border-radius: 10px; padding: 14px; text-align: center; }
+header img { max-width: 170px; max-height: 64px; }
+h1 { font-size: 18px; margin: 10px 0 0; }
+.persona { margin-top: 10px; background: #1c1c1c; color: #fff; border-radius: 8px; padding: 10px 12px; }
+.persona b { display: block; font-size: 17px; }
+.persona span { font-size: 14px; color: #ddd; }
+fieldset { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+legend, .t { font-weight: bold; font-size: 15px; margin: 0 0 8px; padding: 0; }
+.ops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ops label { position: relative; }
+.ops input { position: absolute; opacity: 0; }
+.ops span { display: block; text-align: center; padding: 13px 6px; background: #fff; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 15px; font-weight: bold; }
+.ops input:checked + span { border-color: #e63c2c; background: #fdecea; color: #a11d12; }
+.ops input:focus-visible + span { outline: 3px solid #1c1c1c; }
+.item { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.item .cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: bold; }
+.item label.c { display: block; font-size: 14px; font-weight: bold; margin: 10px 0 4px; }
+input[type=text], textarea { width: 100%; font-size: 16px; padding: 11px; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; }
+textarea { min-height: 76px; resize: vertical; }
+input:focus, textarea:focus { outline: 2px solid #e63c2c; }
+button { font-size: 15px; font-weight: bold; border: 0; border-radius: 8px; padding: 12px; cursor: pointer; }
+.sec { background: #e5e7eb; color: #1c1c1c; }
+.quitar { background: none; color: #b91c1c; padding: 8px; }
+.enviar { width: 100%; background: #e63c2c; color: #fff; font-size: 17px; padding: 16px; margin-top: 18px; }
+.enviar:disabled { background: #9ca3af; }
+canvas { display: block; width: 100%; height: 170px; background: #fff; border: 2px dashed #94a3b8; border-radius: 10px; touch-action: none; }
+.msg { padding: 14px; border-radius: 10px; margin-top: 14px; font-size: 15px; font-weight: bold; }
+.err { background: #fee2e2; color: #991b1b; }
+.ok { background: #dcfce7; color: #14532d; text-align: center; }
+.hist { background: #fff; border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 14px; border-left: 5px solid #94a3b8; overflow-wrap: anywhere; }
+.oculto { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <img src="img/logo_tt.png" alt="TRANSTUNDAYME S.A.">
+        <h1>Solicitud de hardware y software</h1>
+        <div id="persona" class="persona oculto"><b id="p-nombre"></b><span id="p-area"></span></div>
+    </header>
+    <div id="carga" class="msg" role="status">Cargando sus datos…</div>
+    <div id="hecho" class="oculto">
+        <div class="msg ok" role="status">✅ Solicitud N° <span id="h-num"></span> enviada a Sistemas.<br><br>Para ver la respuesta, vuelva a escanear su código QR.</div>
+        <button type="button" class="sec" style="width:100%; margin-top:12px;" onclick="location.reload()">Hacer otra solicitud</button>
+    </div>
+    <form id="form" class="oculto" novalidate>
+        <fieldset>
+            <legend>¿Qué tipo de solicitud es?</legend>
+            <div class="ops">
+                <label><input type="radio" name="tipo" value="ASIGNACIÓN"><span>Asignación</span></label>
+                <label><input type="radio" name="tipo" value="PRÉSTAMO"><span>Préstamo</span></label>
+                <label><input type="radio" name="tipo" value="RENOVACIÓN"><span>Renovación</span></label>
+                <label><input type="radio" name="tipo" value="OTRO"><span>Otro</span></label>
+            </div>
+            <input type="text" id="otro" class="oculto" style="margin-top:8px;" maxlength="60" placeholder="Escriba cuál" aria-label="Otro tipo de solicitud">
+        </fieldset>
+        <fieldset>
+            <legend>¿Qué necesita?</legend>
+            <div id="items"></div>
+            <button type="button" class="sec" id="mas" style="width:100%;">+ Agregar otro requerimiento</button>
+        </fieldset>
+        <fieldset>
+            <legend>Firme con el dedo</legend>
+            <canvas id="firma" aria-label="Espacio para firmar"></canvas>
+            <button type="button" class="quitar" id="borrar">Borrar firma</button>
+        </fieldset>
+        <div id="err" class="msg err oculto" role="alert"></div>
+        <button class="enviar" id="enviar">Enviar solicitud</button>
+    </form>
+    <section id="historial" class="oculto" style="margin-top:24px;"><p class="t">Sus últimas solicitudes</p><div id="h-lista"></div></section>
+</main>
+<script>
+const NUBE = "https://sistema-tic-api.niniferchachita1999.workers.dev";
+const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin : NUBE;
+const token = new URLSearchParams(location.search).get("p") || "";
+const $ = id => document.getElementById(id);
+const MAX = 6;
+const nuevoUid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+let uid = nuevoUid(), trazos = 0;
+
+async function pedir(metodo, cuerpo) {
+    let r, d = null;
+    try { r = await fetch(API + "/api/hs/qr/" + encodeURIComponent(token), { method: metodo, headers: cuerpo ? { "Content-Type": "application/json" } : {}, body: cuerpo ? JSON.stringify(cuerpo) : undefined }); }
+    catch (e) { throw new Error("No hay conexión a internet. Revise su conexión e intente otra vez."); }
+    try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((d && d.error) || "No se pudo completar. Intente otra vez.");
+    return d;
+}
+
+// ---------- requerimientos ----------
+let serie = 0;
+function agregarItem() {
+    const n = ++serie, d = document.createElement("div"); d.className = "item";
+    d.innerHTML = `<div class="cab"><span class="num"></span><button type="button" class="quitar">Quitar</button></div>
+        <div class="ops"><label><input type="radio" name="clase${n}" value="HARDWARE" checked><span>Hardware</span></label><label><input type="radio" name="clase${n}" value="SOFTWARE"><span>Software</span></label></div>
+        <label class="c" for="d${n}">Equipo o programa</label><input type="text" class="detalle" id="d${n}" maxlength="90" placeholder="Ej.: mouse inalámbrico">
+        <label class="c" for="r${n}">Razón de la solicitud</label><textarea class="razon" id="r${n}" maxlength="140" placeholder="¿Para qué lo necesita?"></textarea>`;
+    d.querySelectorAll("input[type=radio]").forEach(r => r.onchange = () => { d.querySelector(".detalle").placeholder = r.value === "SOFTWARE" ? "Ej.: licencia de Office" : "Ej.: mouse inalámbrico"; });
+    d.querySelector(".quitar").onclick = () => { d.remove(); numerar(); };
+    $("items").appendChild(d); numerar();
+}
+function numerar() {
+    const l = [...document.querySelectorAll(".item")];
+    l.forEach((d, i) => { d.querySelector(".num").textContent = "Requerimiento " + (i + 1); d.querySelector(".quitar").classList.toggle("oculto", l.length === 1); });
+    $("mas").classList.toggle("oculto", l.length >= MAX);
+}
+$("mas").onclick = agregarItem;
+document.querySelectorAll("input[name=tipo]").forEach(r => r.onchange = () => { $("otro").classList.toggle("oculto", r.value !== "OTRO"); if (r.value === "OTRO") $("otro").focus(); });
+
+// ---------- firma ----------
+const cv = $("firma"), cx = cv.getContext("2d");
+let dib = false, ult = null, lim = null;
+function prepararFirma() { cv.width = 600; cv.height = Math.round(600 * cv.clientHeight / cv.clientWidth); cx.lineWidth = 4; cx.lineCap = cx.lineJoin = "round"; cx.strokeStyle = "#111"; trazos = 0; lim = null; }
+const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+function marca([x, y]) { lim = lim ? [Math.min(lim[0], x), Math.min(lim[1], y), Math.max(lim[2], x), Math.max(lim[3], y)] : [x, y, x, y]; }
+cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); dib = true; ult = pos(e); marca(ult); };
+cv.onpointermove = e => { if (!dib) return; const p = pos(e); cx.beginPath(); cx.moveTo(...ult); cx.lineTo(...p); cx.stroke(); trazos += Math.hypot(p[0] - ult[0], p[1] - ult[1]); ult = p; marca(p); };
+cv.onpointerup = cv.onpointercancel = () => { dib = false; };
+$("borrar").onclick = prepararFirma;
+// Se recorta el espacio vacío para que la firma salga grande en el formato impreso
+function firmaPNG() {
+    const x = Math.max(0, lim[0] - 8), y = Math.max(0, lim[1] - 8), w = Math.min(cv.width, lim[2] + 8) - x, h = Math.min(cv.height, lim[3] + 8) - y;
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+    c.getContext("2d").drawImage(cv, x, y, w, h, 0, 0, c.width, c.height);
+    return c.toDataURL("image/png");
+}
+
+// ---------- envío ----------
+function fallo(msg, el) { $("err").textContent = msg; $("err").classList.remove("oculto"); if (el) { el.focus?.(); el.scrollIntoView({ block: "center" }); } }
+$("form").onsubmit = async e => {
+    e.preventDefault(); $("err").classList.add("oculto");
+    const tipo = document.querySelector("input[name=tipo]:checked");
+    if (!tipo) return fallo("Elija el tipo de solicitud.");
+    if (tipo.value === "OTRO" && !$("otro").value.trim()) return fallo("Escriba cuál es el otro tipo de solicitud.", $("otro"));
+    const items = [];
+    for (const d of document.querySelectorAll(".item")) {
+        const det = d.querySelector(".detalle"), raz = d.querySelector(".razon");
+        if (!det.value.trim()) return fallo("Escriba qué equipo o programa necesita.", det);
+        if (!raz.value.trim()) return fallo("Escriba la razón de la solicitud.", raz);
+        items.push({ clase: d.querySelector("input[type=radio]:checked").value, detalle: det.value, razon: raz.value });
+    }
+    if (trazos < 60) return fallo("Falta su firma.");
+    const b = $("enviar"); b.disabled = true; b.textContent = "Enviando…";
+    try {
+        const r = await pedir("POST", { uid, tipo: tipo.value, tipo_otro: $("otro").value, items, firma: firmaPNG() });
+        $("h-num").textContent = String(r.id).padStart(4, "0");
+        $("form").classList.add("oculto"); $("historial").classList.add("oculto"); $("hecho").classList.remove("oculto"); scrollTo(0, 0);
+    } catch (x) { fallo(x.message); }
+    b.disabled = false; b.textContent = "Enviar solicitud";
+};
+
+// ---------- inicio ----------
+(async () => {
+    const c = $("carga");
+    if (!token) { c.className = "msg err"; c.textContent = "Escanee su código QR personal para hacer una solicitud."; return; }
+    try {
+        const d = await pedir("GET");
+        $("p-nombre").textContent = d.nombre; $("p-area").textContent = [d.area, d.cargo].filter(Boolean).join(" · ");
+        $("persona").classList.remove("oculto"); c.remove(); $("form").classList.remove("oculto");
+        agregarItem(); prepararFirma();
+        const COL = { PENDIENTE: "#b45309", AUTORIZADA: "#1d4ed8", ENTREGADA: "#15803d", RECHAZADA: "#dc2626" };
+        if (d.solicitudes.length) $("historial").classList.remove("oculto");
+        d.solicitudes.forEach(s => {
+            const h = document.createElement("div"), est = document.createElement("b"); h.className = "hist";
+            h.style.borderColor = est.style.color = COL[s.estado] || "#6b7280"; est.textContent = s.estado;
+            h.append(`N° ${String(s.id).padStart(4, "0")} · ${s.fecha} · `, est, document.createElement("br"), s.items.map(i => i.detalle).join(", "));
+            if (s.nota) h.append(document.createElement("br"), "Respuesta: " + s.nota);
+            $("h-lista").appendChild(h);
+        });
+    } catch (e) { c.className = "msg err"; c.textContent = e.message; }
+})();
+</script>
+</body>
+</html>
