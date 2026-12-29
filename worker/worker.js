@@ -214,7 +214,6 @@ async function rutasHS(req, env, url, p, ses) {
       if (!tipo) return json({ error: "Elija el tipo de solicitud." }, 400);
       if (tipo === "OTRO" && !tipoOtro) return json({ error: "Indique cuál es el otro tipo de solicitud." }, 400);
       if (!items.length || items.some(i => !i.detalle || !i.razon)) return json({ error: "Escriba qué necesita y la razón en cada requerimiento." }, 400);
-      if (!hsFirmaOk(b.firma)) return json({ error: "Falta la firma del solicitante." }, 400);
       const uid = /^[A-Za-z0-9-]{8,60}$/.test(String(b.uid || "")) ? String(b.uid) : crypto.randomUUID();
       // Si el celular reintenta el mismo envío, no se duplica
       const ya = await env.DB.prepare("SELECT id FROM hs_solicitudes WHERE uid = ?1 AND persona_id = ?2").bind(uid, per.id).first();
@@ -223,7 +222,7 @@ async function rutasHS(req, env, url, p, ses) {
       const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM hs_solicitudes WHERE persona_id = ?1 AND creado_en > ?2").bind(per.id, ayer).first();
       if (n >= HS_MAX_POR_DIA) return json({ error: "Ya envió muchas solicitudes hoy. Comuníquese con el área de Sistemas." }, 429);
       const r = await env.DB.prepare("INSERT INTO hs_solicitudes (uid, persona_id, nombre, area, fecha, tipo, tipo_otro, items, firma, estado, creado_en) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,'PENDIENTE',?10)")
-        .bind(uid, per.id, per.nombre, per.area || "", hsHoy(), tipo, tipoOtro, JSON.stringify(items), b.firma, new Date().toISOString()).run();
+        .bind(uid, per.id, per.nombre, per.area || "", hsHoy(), tipo, tipoOtro, JSON.stringify(items), null, new Date().toISOString()).run();
       return json({ ok: true, id: r.meta.last_row_id });
     }
     return json({ error: "Método no permitido" }, 405);

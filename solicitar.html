@@ -36,7 +36,6 @@ button { font-size: 15px; font-weight: bold; border: 0; border-radius: 8px; padd
 .quitar { background: none; color: #b91c1c; padding: 8px; }
 .enviar { width: 100%; background: #e63c2c; color: #fff; font-size: 17px; padding: 16px; margin-top: 18px; }
 .enviar:disabled { background: #9ca3af; }
-canvas { display: block; width: 100%; height: 170px; background: #fff; border: 2px dashed #94a3b8; border-radius: 10px; touch-action: none; }
 .msg { padding: 14px; border-radius: 10px; margin-top: 14px; font-size: 15px; font-weight: bold; }
 .err { background: #fee2e2; color: #991b1b; }
 .ok { background: #dcfce7; color: #14532d; text-align: center; }
@@ -72,11 +71,6 @@ canvas { display: block; width: 100%; height: 170px; background: #fff; border: 2
             <div id="items"></div>
             <button type="button" class="sec" id="mas" style="width:100%;">+ Agregar otro requerimiento</button>
         </fieldset>
-        <fieldset>
-            <legend>Firme con el dedo</legend>
-            <canvas id="firma" aria-label="Espacio para firmar"></canvas>
-            <button type="button" class="quitar" id="borrar">Borrar firma</button>
-        </fieldset>
         <div id="err" class="msg err oculto" role="alert"></div>
         <button class="enviar" id="enviar">Enviar solicitud</button>
     </form>
@@ -89,7 +83,7 @@ const token = new URLSearchParams(location.search).get("p") || "";
 const $ = id => document.getElementById(id);
 const MAX = 6;
 const nuevoUid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
-let uid = nuevoUid(), trazos = 0;
+const uid = nuevoUid();
 
 async function pedir(metodo, cuerpo) {
     let r, d = null;
@@ -120,24 +114,6 @@ function numerar() {
 $("mas").onclick = agregarItem;
 document.querySelectorAll("input[name=tipo]").forEach(r => r.onchange = () => { $("otro").classList.toggle("oculto", r.value !== "OTRO"); if (r.value === "OTRO") $("otro").focus(); });
 
-// ---------- firma ----------
-const cv = $("firma"), cx = cv.getContext("2d");
-let dib = false, ult = null, lim = null;
-function prepararFirma() { cv.width = 600; cv.height = Math.round(600 * cv.clientHeight / cv.clientWidth); cx.lineWidth = 4; cx.lineCap = cx.lineJoin = "round"; cx.strokeStyle = "#111"; trazos = 0; lim = null; }
-const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
-function marca([x, y]) { lim = lim ? [Math.min(lim[0], x), Math.min(lim[1], y), Math.max(lim[2], x), Math.max(lim[3], y)] : [x, y, x, y]; }
-cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); dib = true; ult = pos(e); marca(ult); };
-cv.onpointermove = e => { if (!dib) return; const p = pos(e); cx.beginPath(); cx.moveTo(...ult); cx.lineTo(...p); cx.stroke(); trazos += Math.hypot(p[0] - ult[0], p[1] - ult[1]); ult = p; marca(p); };
-cv.onpointerup = cv.onpointercancel = () => { dib = false; };
-$("borrar").onclick = prepararFirma;
-// Se recorta el espacio vacío para que la firma salga grande en el formato impreso
-function firmaPNG() {
-    const x = Math.max(0, lim[0] - 8), y = Math.max(0, lim[1] - 8), w = Math.min(cv.width, lim[2] + 8) - x, h = Math.min(cv.height, lim[3] + 8) - y;
-    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
-    c.getContext("2d").drawImage(cv, x, y, w, h, 0, 0, c.width, c.height);
-    return c.toDataURL("image/png");
-}
-
 // ---------- envío ----------
 function fallo(msg, el) { $("err").textContent = msg; $("err").classList.remove("oculto"); if (el) { el.focus?.(); el.scrollIntoView({ block: "center" }); } }
 $("form").onsubmit = async e => {
@@ -152,10 +128,9 @@ $("form").onsubmit = async e => {
         if (!raz.value.trim()) return fallo("Escriba la razón de la solicitud.", raz);
         items.push({ clase: d.querySelector("input[type=radio]:checked").value, detalle: det.value, razon: raz.value });
     }
-    if (trazos < 60) return fallo("Falta su firma.");
     const b = $("enviar"); b.disabled = true; b.textContent = "Enviando…";
     try {
-        const r = await pedir("POST", { uid, tipo: tipo.value, tipo_otro: $("otro").value, items, firma: firmaPNG() });
+        const r = await pedir("POST", { uid, tipo: tipo.value, tipo_otro: $("otro").value, items });
         $("h-num").textContent = String(r.id).padStart(4, "0");
         $("form").classList.add("oculto"); $("historial").classList.add("oculto"); $("hecho").classList.remove("oculto"); scrollTo(0, 0);
     } catch (x) { fallo(x.message); }
@@ -170,7 +145,7 @@ $("form").onsubmit = async e => {
         const d = await pedir("GET");
         $("p-nombre").textContent = d.nombre; $("p-area").textContent = [d.area, d.cargo].filter(Boolean).join(" · ");
         $("persona").classList.remove("oculto"); c.remove(); $("form").classList.remove("oculto");
-        agregarItem(); prepararFirma();
+        agregarItem();
         const COL = { PENDIENTE: "#b45309", AUTORIZADA: "#1d4ed8", ENTREGADA: "#15803d", RECHAZADA: "#dc2626" };
         if (d.solicitudes.length) $("historial").classList.remove("oculto");
         d.solicitudes.forEach(s => {
