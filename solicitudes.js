@@ -6,7 +6,7 @@
 //  persona, que usan Equipos, Correos, Mantenimiento, Accesos y Salud.
 //  Los datos están en la nube (tablas hs_personas y hs_solicitudes).
 // =====================================================================
-const HS_FORMATO = { codigo: "REG-B-TIC-001", sgcs: "6.1", revision: "2", fecha: "12-06-2026" };
+const HS_FORMATO = { codigo: "REG-B-TIC-001", sgcs: "6.1", revision: "3", fecha: "30-12-2026", acta: "REG-B-TIC-006" };
 const HS_TECNICO = "TNLGA. JENNIFER MARCA", HS_GERENTE = "LIC. MARIA CHACHA";
 const HS_COLOR = { PENDIENTE: "#b45309", AUTORIZADA: "#1d4ed8", ENTREGADA: "#15803d", RECHAZADA: "#dc2626", ANULADA: "#6b7280" };
 let HS = { personas: [], solicitudes: [], cargado: false }, hsSelSol = null, hsSelPer = null, hsEditId = null;
@@ -145,55 +145,63 @@ function hsCelda(doc, txt, x, y, w, h) {
 async function hsPdfSolicitud() {
     const s = await hsTraerSolicitud(); if (!s) return;
     const doc = new window.jspdf.jsPDF({ unit: "pt", format: "a4" }), logo = await hsLogo();
-    const X = 19, F = 554, W = F - X, C1 = 124, C2 = 354, B = "bold", N = "normal";
+    const X = 37, F = 558, W = F - X, M = (X + F) / 2, B = "bold", N = "normal", cen = { align: "center" };
     const t = (txt, x, y, est = N, tam = 10, op) => { doc.setFont("helvetica", est); doc.setFontSize(tam); doc.text(String(txt), x, y, op); };
-    const cen = { align: "center" }, linea = (x1, x2, y) => doc.line(x1, y, x2, y);
-    doc.setLineWidth(1); doc.setDrawColor(0); doc.setTextColor(0);
+    let y = 36;
+    // Fila de alto h; con gris = título de sección. Devuelve la altura donde va el texto
+    const fila = (h, gris) => { if (gris) { doc.setFillColor(217, 217, 217); doc.rect(X, y, W, h, "FD"); } else doc.rect(X, y, W, h); const yt = y + h / 2 + 3.5; y += h; return yt; };
+    const titulo = txt => t(txt, M, fila(23, true), B, 10, cen);
+    const dato = (etq, val, x, x2, yt, est = N) => { t(etq, x, yt, est); const a = doc.getTextWidth(etq) + 2; doc.setFont("helvetica", N); if (val) hsCelda(doc, String(val), x + a, yt - 13, x2 - x - a, 19); };
+    const casillas = (l, x, yt, sep = 18) => (l.forEach(([txt, si]) => {
+        doc.setLineWidth(1.1); doc.rect(x, yt - 10.5, 13, 13); doc.setLineWidth(0.8); if (si) t("X", x + 6.5, yt, B, 11, cen);
+        t(txt, x + 18, yt); x += 18 + doc.getTextWidth(txt) + sep;
+    }), x);
+    const firma = (h, txt, nombre, fecha) => {
+        const y1 = y, yl = y1 + h - 40; fila(h); doc.line(M - 111, yl, M + 111, yl); t(txt, M, yl + 13, B, 10, cen);
+        dato("Nombre:", nombre, M - 159, fecha === undefined ? M + 159 : M + 40, yl + 31); if (fecha !== undefined) dato("Fecha:", fecha, M + 45, M + 190, yl + 31);
+        return yl;
+    };
+    doc.setLineWidth(0.8); doc.setDrawColor(0); doc.setTextColor(0);
     // Encabezado
-    doc.rect(X, 54, W, 77); doc.line(C1, 54, C1, 131); doc.line(449, 54, 449, 131);
-    hsPonerLogo(doc, logo, X + 4, 58, C1 - X - 8, 69);
-    t("FORMATO SOLICITUD DE HARDWARE/SOFTWARE", (C1 + 449) / 2, 96, B, 10.5, cen);
-    [`CÓDIGO: ${HS_FORMATO.codigo}`, `SGCS: ${HS_FORMATO.sgcs}`, `REVISIÓN: ${HS_FORMATO.revision}`, `FECHA: ${HS_FORMATO.fecha}`].forEach((x, i) => t(x, 452, 77 + i * 12, B, 8.5));
-    // Datos
-    doc.setFillColor(217, 217, 217);
-    doc.rect(X, 131, W, 15, "F"); doc.rect(X, 180, W, 15, "F"); doc.rect(X, 211, W, 15, "F");
-    doc.rect(X, 131, W, 80);
-    t("FECHA DE SOLICITUD:", X + 3, 142, B); t(s.fecha, 134, 142);
-    t("TIPO DE SOLICITUD:", X + 3, 161, B);
-    [["ASIGNACIÓN", 130, 196], ["PRÉSTAMO", 222, 327], ["RENOVACIÓN", 355, 426], ["OTRO", 451, 530]].forEach(([n, x, cx]) => {
-        t(n, x, 161, B, 9.5); doc.setLineWidth(1.4); doc.rect(cx, 148, 19, 14); doc.setLineWidth(1);
-        if (s.tipo === n) t("X", cx + 9.5, 159.5, B, 13, cen);
-    });
-    if (s.tipo === "OTRO") t(`(${s.tipo_otro})`, F - 5, 174, N, 8, { align: "right" });
-    t("DATOS USUARIO SOLICITANTE", (X + F) / 2, 191, B, 10, cen);
-    t("NOMBRE Y APELLIDO:", X + 3, 206, B, 9.5); doc.setFont("helvetica", N); hsCelda(doc, s.nombre, 128, 196, 222, 15);
-    t("ÁREA:", C2 + 2, 206, B); doc.setFont("helvetica", N); hsCelda(doc, s.area || "", 384, 196, F - 384, 15);
-    // Requerimiento
-    t("REQUERIMIENTO", (X + F) / 2, 222, B, 10, cen);
-    const y0 = 226, yf = 241, alto = 26.6, fin = yf + alto * 6;
-    doc.rect(X, y0, W, fin - y0); doc.line(C1, y0, C1, fin); doc.line(C2, y0, C2, fin);
-    t("ITEM", (X + C1) / 2, 237, B, 10, cen); t("HARDWARE/SOFTWARE", (C1 + C2) / 2, 237, B, 10, cen); t("RAZÓN DE SOLICITUD", (C2 + F) / 2, 237, B, 10, cen);
-    for (let i = 0; i < 6; i++) {
-        const y = yf + alto * i; linea(X, F, y);
-        const it = s.items[i]; if (!it) continue;
-        t(i + 1, (X + C1) / 2, y + 16.5, N, 10, cen); doc.setFont("helvetica", N);
-        hsCelda(doc, `${it.clase}: ${it.detalle}`, C1, y, C2 - C1, alto); hsCelda(doc, it.razon, C2, y, F - C2, alto);
+    doc.rect(X, y, W, 66); doc.line(146, y, 146, y + 66); doc.line(443, y, 443, y + 66);
+    hsPonerLogo(doc, logo, X + 4, y + 4, 101, 58);
+    t("FORMATO SOLICITUD DE", 294.5, y + 30, B, 13, cen); t("HARDWARE/SOFTWARE", 294.5, y + 46, B, 13, cen);
+    [`CÓDIGO: ${HS_FORMATO.codigo}`, `SGCS: ${HS_FORMATO.sgcs}`, `REVISIÓN: ${HS_FORMATO.revision}`, `FECHA: ${HS_FORMATO.fecha}`].forEach((x, i) => t(x, 449, y + 14 + i * 14, B, 8.5));
+    y += 66;
+    // Solicitud y solicitante
+    dato("FECHA DE SOLICITUD:", s.fecha, X + 6, F, fila(23), B);
+    let yt = fila(23); t("TIPO DE SOLICITUD:", X + 6, yt, B);
+    const xo = casillas([["ASIGNACIÓN", s.tipo === "ASIGNACIÓN"], ["PRÉSTAMO", s.tipo === "PRÉSTAMO"], ["RENOVACIÓN", s.tipo === "RENOVACIÓN"], ["OTRO:", s.tipo === "OTRO"]], 152, yt, 9) - 9;
+    if (s.tipo === "OTRO") { doc.setFont("helvetica", N); hsCelda(doc, s.tipo_otro || "", xo, yt - 13, F - xo, 19); } else doc.line(xo + 5, yt + 1, F - 8, yt + 1);
+    titulo("DATOS DEL SOLICITANTE");
+    dato("NOMBRES Y APELLIDOS:", s.nombre, X + 6, F, fila(23), B);
+    doc.line(M, y, M, y + 23); yt = fila(23);
+    dato("ÁREA:", s.area, X + 6, M, yt, B); dato("CARGO:", (HS.personas.find(p => p.id === s.persona_id) || {}).cargo, M + 6, F, yt, B);
+    // Requerimiento: 3 filas; las solicitudes anteriores que traían más usan filas más bajas
+    titulo("REQUERIMIENTO");
+    const C1 = 89, C2 = 323, filas = Math.max(3, s.items.length), alto = 111 / filas, y0 = y;
+    yt = fila(23); t("ÍTEM", (X + C1) / 2, yt, B, 10, cen); t("HARDWARE/SOFTWARE", (C1 + C2) / 2, yt, B, 10, cen); t("RAZÓN DE LA SOLICITUD", (C2 + F) / 2, yt, B, 10, cen);
+    for (let i = 0; i < filas; i++) {
+        const yf = y, it = s.items[i]; t(i + 1, (X + C1) / 2, fila(alto), N, 10, cen); if (!it) continue; doc.setFont("helvetica", N);
+        hsCelda(doc, `${it.clase}: ${it.detalle}`, C1, yf, C2 - C1, alto); hsCelda(doc, it.razon, C2, yf, F - C2, alto);
     }
-    // Firmas del solicitante y recibido
-    doc.rect(X, 416, W, 91);
-    if (s.firma) try { const p = doc.getImageProperties(s.firma), an = Math.min(130, 38 * p.width / p.height); doc.addImage(s.firma, "PNG", 120 - an / 2, 420, an, an * p.height / p.width); } catch (e) {}
-    linea(54, 186, 459); linea(388, 520, 459);
-    t("FIRMA DEL SOLICITANTE", 120, 472, N, 9.5, cen); t("FIRMA RECIBIDO", 454, 472, N, 9.5, cen);
-    t("NOMBRE:", X + 3, 487, N, 9.5); doc.setFont("helvetica", N); hsCelda(doc, s.nombre, 68, 476, 270, 16); t("NOMBRE:", C2 + 2, 487, N, 9.5);
-    // Autorización
-    t("No llene el siguiente cuadro (esta información se incluirá al momento de autorizar la solicitud)", X + 3, 526, N, 10);
-    doc.rect(C2, 553, F - C2, 15); t(`FECHA:  ${s.fecha_autorizacion || ""}`, C2 + 2, 564, N, 9.5);
-    doc.rect(X, 568, W, 213); linea(X, F, 675);
-    const mid = (X + F) / 2;
-    linea(mid - 94, mid + 94, 640); t("FIRMA AUTORIZACIÓN GERENCIA", mid, 655, N, 9.5, cen); t(`NOMBRE: ${HS_GERENTE}`, mid, 669, N, 9.5, cen);
-    linea(29, 211, 730); t("ELABORADO POR TÉCNICO IT", 120, 745, N, 9.5, cen); t(`NOMBRE: ${HS_TECNICO}`, 120, 760, N, 9.5, cen);
-    linea(363, 545, 730); t("REVISADO Y APROBADO GERENTE", 454, 745, N, 9.5, cen); t(`NOMBRE: ${HS_GERENTE}`, 454, 760, N, 9.5, cen);
-    t(`Solicitud N° ${hsNum(s.id)}${["RECHAZADA", "ANULADA"].includes(s.estado) ? " — " + s.estado : ""}`, F, 793, N, 7.5, { align: "right" });
+    doc.line(C1, y0, C1, y); doc.line(C2, y0, C2, y);
+    const yl = firma(100, "FIRMA DEL SOLICITANTE", s.nombre);
+    if (s.firma) try { const p = doc.getImageProperties(s.firma), an = Math.min(150, 48 * p.width / p.height), al = an * p.height / p.width; doc.addImage(s.firma, "PNG", M - an / 2, yl - al - 1, an, al); } catch (e) {}
+    y += 14;
+    // Sistemas y Gerencia
+    const si = ["AUTORIZADA", "ENTREGADA"].includes(s.estado), no = s.estado === "RECHAZADA";
+    titulo("USO EXCLUSIVO DE SISTEMAS Y GERENCIA");
+    t("1. REVISIÓN DE SISTEMAS", X + 6, fila(22), B);
+    yt = fila(23); t("Disponibilidad:", X + 6, yt); casillas([["HAY EN STOCK"], ["HAY QUE COMPRAR"]], 125, yt);
+    dato("Observación:", no ? "" : s.nota, X + 6, F, fila(23));
+    doc.line(M, y, M, y + 23); yt = fila(23); dato("Revisado por:", HS_TECNICO, X + 6, M, yt); t("Fecha:", M + 6, yt);
+    t("2. AUTORIZACIÓN DE GERENCIA", X + 6, fila(22), B);
+    yt = fila(23); t("Decisión:", X + 6, yt); casillas([["AUTORIZADO", si], ["NO AUTORIZADO", no]], 125, yt);
+    dato("Motivo, si no se autoriza:", no ? s.nota : "", X + 6, F, fila(23));
+    firma(96, "FIRMA DE GERENCIA", HS_GERENTE, s.fecha_autorizacion || "");
+    t(`Si se autoriza, la entrega se registra en el Acta de Entrega de Equipo (${HS_FORMATO.acta}).`, X + 6, fila(21), N, 9);
+    t(`Solicitud N° ${hsNum(s.id)}${s.estado === "ANULADA" ? " — ANULADA" : ""}`, F, y + 12, N, 7.5, { align: "right" });
     doc.save(`REG-B-TIC-001_Solicitud_${hsNum(s.id)}_${s.nombre.replace(/[^A-ZÑÁÉÍÓÚÜ0-9]+/gi, "_")}.pdf`);
 }
 

@@ -81,7 +81,7 @@ const NUBE = "https://sistema-tic-api.niniferchachita1999.workers.dev";
 const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin : NUBE;
 const token = new URLSearchParams(location.search).get("p") || "";
 const $ = id => document.getElementById(id);
-const MAX = 6;
+const MAX = 3;   // las filas del formato REG-B-TIC-001
 const nuevoUid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
 const uid = nuevoUid();
 
