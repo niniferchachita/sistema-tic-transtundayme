@@ -94,8 +94,37 @@ async function hsTraerSolicitud() {
     if (!hsSelSol) { alert("Seleccione una solicitud."); return null; }
     try { return await hsApi("/api/hs/solicitud/" + hsSelSol); } catch (e) { alert("No se pudo abrir la solicitud: " + e.message); return null; }
 }
+// ---- ¿Hay en stock? Sistemas decide; aquí se muestra lo parecido que ya tiene registrado ----
+const HS_DISP = { STOCK: "HAY EN STOCK", COMPRA: "HAY QUE COMPRAR" };
+const HS_IGUALES = { HOJA: "RESMA", PAPEL: "RESMA", LAPTOP: "PORTATIL", NOTEBOOK: "PORTATIL", RATON: "MOUSE", COMPUTADORA: "CPU", COMPUTADOR: "CPU", PC: "CPU", PANTALLA: "MONITOR", TELEFONO: "CELULAR", TINTA: "TINTA", CARTUCHO: "TONER" };
+const hsRaices = t => [...new Set(hsPalabras(t).filter(x => x.length > 1 && !["PARA", "CON", "SIN", "UN", "UNA", "UNO", "EL", "EN", "POR", "MI", "NUEVO", "NUEVA", "EQUIPO", "COLOR", "MARCA", "LICENCIA", "PROGRAMA"].includes(x)).map(x => { const r = x.length > 4 ? x.replace(/(?<=[^AEIOU])ES$|S$/, "") : x; return HS_IGUALES[r] || r; }))];
+// De una lista deja solo lo que más coincide con lo pedido (máximo 6)
+function hsParecidos(pedido, lista, texto) {
+    const p = hsRaices(pedido), l = lista.map(x => { const w = new Set(hsRaices(texto(x))); return { x, n: p.filter(q => w.has(q)).length }; }), mx = Math.max(0, ...l.map(q => q.n));
+    return mx ? l.filter(q => q.n === mx).slice(0, 6).map(q => q.x) : [];
+}
+function hsAyudaStock(it) {
+    if (it.clase === "SOFTWARE") return hsParecidos(it.detalle, (DB.software || []).filter(s => !s.baja && (eqDeSW(s) || {}).estado === "BAJA"), s => s.nombre + " " + s.version)
+        .map(s => ({ ver: true, txt: `${s.nombre} ${s.version}: licencia del equipo ${numEqSW(s)}, que está de baja` }));
+    const ins = hsParecidos(it.detalle, DB.suministros || [], s => s.nombre).map(s => ({ ok: Number(s.stock) > 0, txt: `${s.nombre}: ${Number(s.stock) > 0 ? `quedan ${s.stock}` : "agotado"}${s.ubicacion ? ` (${s.ubicacion})` : ""}` }));
+    const eqs = hsParecidos(it.detalle, (DB.equipos || []).filter(e => e.estado !== "BAJA" && /^(IT|TIC|SISTEMAS|INFRAESTRUCTURA TEC.*)$/.test(hsClave(e.area))), e => e.detalle).map(e => ({ ver: true, txt: `${e.numero_equipo} ${e.detalle} ${e.marca || ""}: está en Sistemas, confirme que esté libre` }));
+    return [...ins, ...eqs];
+}
+function hsBloqueStock(s) {
+    const abierta = ["PENDIENTE", "AUTORIZADA"].includes(s.estado), filas = abierta ? s.items.map(it => { const l = hsAyudaStock(it);
+        return `<div style="margin-top:6px;"><b>${esc(it.detalle)}</b>${l.length ? l.map(a => `<div style="padding-left:10px; color:${a.ver ? "#475569" : a.ok ? "#166534" : "#b91c1c"};">● ${esc(a.txt)}</div>`).join("") : `<div style="padding-left:10px; color:#64748b;">No se encontró nada parecido registrado.</div>`}</div>`; }).join("") : "";
+    const b = (k, col) => { const si = s.disponibilidad === k; return `<button type="button" class="btn" aria-pressed="${si}" ${abierta ? "" : "disabled"} style="background:${si ? col : "#fff"}; color:${si ? "#fff" : "#1c1c1c"}; border:1.5px solid ${si ? col : "#94a3b8"};" onclick="hsMarcarStock(${s.id}, '${si ? "" : k}')">${si ? "✔ " : ""}${HS_DISP[k]}</button>`; };
+    return `<div class="actions-bar" style="margin:0; align-items:center;"><b>Revisión de Sistemas:</b>${b("STOCK", "#15803d")}${b("COMPRA", "#b45309")}<span style="font-size:11px; color:#475569;">${s.fecha_revision ? "Revisado el " + esc(s.fecha_revision) : (abierta ? "Sin revisar" : "")}</span></div>${filas ? `<div style="font-size:11.5px; line-height:1.5; margin-top:4px;">${filas}</div>` : ""}`;
+}
+let _hsDetalle = null;
+async function hsMarcarStock(id, valor) {
+    let r; try { r = await hsApi("/api/hs/solicitud/" + id, "PATCH", { disponibilidad: valor }); } catch (e) { return alert("No se pudo guardar: " + e.message); }
+    if (!_hsDetalle || _hsDetalle.id !== id) return;
+    Object.assign(_hsDetalle, { disponibilidad: r.disponibilidad, fecha_revision: r.fecha_revision }); hsEl("hs-det-stock").innerHTML = hsBloqueStock(_hsDetalle);
+    const x = HS.solicitudes.find(q => q.id === id); if (x) Object.assign(x, { disponibilidad: r.disponibilidad, fecha_revision: r.fecha_revision });
+}
 async function hsVerSolicitud() {
-    const s = await hsTraerSolicitud(); if (!s) return;
+    const s = _hsDetalle = await hsTraerSolicitud(); if (!s) return;
     hsEl("hs-det-titulo").textContent = `SOLICITUD N° ${hsNum(s.id)}`;
     const btn = (est, txt, col) => `<button class="btn" style="background:${col};" onclick="hsCambiarEstado(${s.id}, '${est}')">${txt}</button>`;
     const acc = { PENDIENTE: btn("AUTORIZADA", "✅ Autorizada por Gerencia", "#1d4ed8") + btn("RECHAZADA", "✖ Rechazar", "#dc2626") + btn("ANULADA", "Anular", "#6b7280"),
@@ -104,6 +133,7 @@ async function hsVerSolicitud() {
         <div style="font-size:12.5px; line-height:1.6;"><b>Solicitante:</b> ${esc(s.nombre)}<br><b>Área:</b> ${esc(s.area)}<br><b>Fecha:</b> ${esc(s.fecha)}<br><b>Tipo:</b> ${esc(hsTipo(s))}<br><b>Estado:</b> ${hsChip(s.estado)}${s.fecha_autorizacion ? ` (autorizada el ${esc(s.fecha_autorizacion)})` : ""}</div>
         <table style="margin-top:8px;"><thead><tr><th>Item</th><th>Hardware / Software</th><th>Razón de solicitud</th></tr></thead><tbody>${s.items.map((i, n) => `<tr style="cursor:default;"><td>${n + 1}</td><td style="text-align:left; white-space:normal;"><b>${esc(i.clase)}:</b> ${esc(i.detalle)}</td><td style="text-align:left; white-space:normal;">${esc(i.razon)}</td></tr>`).join("")}</tbody></table>
         ${s.firma ? `<div style="text-align:center; margin-top:8px;"><img src="${esc(s.firma)}" alt="Firma del solicitante" style="max-height:80px; max-width:240px;"><div style="font-size:10.5px;">Firma del solicitante</div></div>` : ""}
+        <div id="hs-det-stock" style="margin-top:10px; padding:9px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc;">${hsBloqueStock(s)}</div>
         <label>Respuesta para el solicitante (la verá al escanear su QR)</label><textarea id="hs-det-nota" maxlength="300">${esc(s.nota)}</textarea>
         <div class="actions-bar" style="margin-top:10px;">${acc}<button class="btn" style="background:#b8261a; margin-left:auto;" onclick="hsPdfSolicitud()">📄 Formato (PDF)</button><button class="btn" style="background:#4b5563;" onclick="cerrarModales()">Cerrar</button></div>`;
     hsEl("modal-hs-detalle").classList.remove("hidden");
@@ -114,9 +144,9 @@ async function hsCambiarEstado(id, estado) {
     if (await hsCambio("/api/hs/solicitud/" + id, "PATCH", { estado, nota })) cerrarModales();
 }
 function hsExcel() {
-    const filas = hsVisibles().flatMap(s => s.items.map((i, n) => ({ "N°": hsNum(s.id), FECHA: s.fecha, SOLICITANTE: s.nombre, "ÁREA": s.area, TIPO: hsTipo(s), ITEM: n + 1, CLASE: i.clase, REQUERIMIENTO: i.detalle, "RAZÓN": i.razon, ESTADO: s.estado, "F. AUTORIZACIÓN": s.fecha_autorizacion || "", RESPUESTA: s.nota || "" })));
+    const filas = hsVisibles().flatMap(s => s.items.map((i, n) => ({ "N°": hsNum(s.id), FECHA: s.fecha, SOLICITANTE: s.nombre, "ÁREA": s.area, TIPO: hsTipo(s), ITEM: n + 1, CLASE: i.clase, REQUERIMIENTO: i.detalle, "RAZÓN": i.razon, ESTADO: s.estado, DISPONIBILIDAD: HS_DISP[s.disponibilidad] || "", "F. AUTORIZACIÓN": s.fecha_autorizacion || "", RESPUESTA: s.nota || "" })));
     if (!filas.length) return alert("No hay solicitudes para exportar con este filtro.");
-    const ws = XLSX.utils.json_to_sheet(filas); ws["!cols"] = [7, 11, 32, 20, 16, 6, 11, 38, 45, 13, 15, 35].map(wch => ({ wch }));
+    const ws = XLSX.utils.json_to_sheet(filas); ws["!cols"] = [7, 11, 32, 20, 16, 6, 11, 38, 45, 13, 18, 15, 35].map(wch => ({ wch }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "SOLICITUDES"); XLSX.writeFile(wb, "Solicitudes_Hardware_Software.xlsx");
 }
 
@@ -179,27 +209,28 @@ async function hsPdfSolicitud() {
     dato("ÁREA:", s.area, X + 6, M, yt, B); dato("CARGO:", (HS.personas.find(p => p.id === s.persona_id) || {}).cargo, M + 6, F, yt, B);
     // Requerimiento: 3 filas; las solicitudes anteriores que traían más usan filas más bajas
     titulo("REQUERIMIENTO");
-    const C1 = 89, C2 = 323, filas = Math.max(3, s.items.length), alto = 111 / filas, y0 = y;
+    const C1 = 89, C2 = 323, filas = Math.max(3, s.items.length), alto = 117 / filas, y0 = y;
     yt = fila(23); t("ÍTEM", (X + C1) / 2, yt, B, 10, cen); t("HARDWARE/SOFTWARE", (C1 + C2) / 2, yt, B, 10, cen); t("RAZÓN DE LA SOLICITUD", (C2 + F) / 2, yt, B, 10, cen);
     for (let i = 0; i < filas; i++) {
         const yf = y, it = s.items[i]; t(i + 1, (X + C1) / 2, fila(alto), N, 10, cen); if (!it) continue; doc.setFont("helvetica", N);
         hsCelda(doc, `${it.clase}: ${it.detalle}`, C1, yf, C2 - C1, alto); hsCelda(doc, it.razon, C2, yf, F - C2, alto);
     }
     doc.line(C1, y0, C1, y); doc.line(C2, y0, C2, y);
-    const yl = firma(100, "FIRMA DEL SOLICITANTE", s.nombre);
-    if (s.firma) try { const p = doc.getImageProperties(s.firma), an = Math.min(150, 48 * p.width / p.height), al = an * p.height / p.width; doc.addImage(s.firma, "PNG", M - an / 2, yl - al - 1, an, al); } catch (e) {}
+    const yl = firma(108, "FIRMA DEL SOLICITANTE", s.nombre);
+    if (s.firma) try { const p = doc.getImageProperties(s.firma), an = Math.min(150, 40 * p.width / p.height), al = an * p.height / p.width; doc.addImage(s.firma, "PNG", M - an / 2, yl - al - 1, an, al); } catch (e) {}
     y += 14;
     // Sistemas y Gerencia
     const si = ["AUTORIZADA", "ENTREGADA"].includes(s.estado), no = s.estado === "RECHAZADA";
-    titulo("USO EXCLUSIVO DE SISTEMAS Y GERENCIA");
-    t("1. REVISIÓN DE SISTEMAS", X + 6, fila(22), B);
-    yt = fila(23); t("Disponibilidad:", X + 6, yt); casillas([["HAY EN STOCK"], ["HAY QUE COMPRAR"]], 125, yt);
-    dato("Observación:", no ? "" : s.nota, X + 6, F, fila(23));
-    doc.line(M, y, M, y + 23); yt = fila(23); dato("Revisado por:", HS_TECNICO, X + 6, M, yt); t("Fecha:", M + 6, yt);
-    t("2. AUTORIZACIÓN DE GERENCIA", X + 6, fila(22), B);
-    yt = fila(23); t("Decisión:", X + 6, yt); casillas([["AUTORIZADO", si], ["NO AUTORIZADO", no]], 125, yt);
-    dato("Motivo, si no se autoriza:", no ? s.nota : "", X + 6, F, fila(23));
-    firma(96, "FIRMA DE GERENCIA", HS_GERENTE, s.fecha_autorizacion || "");
+    titulo("REVISIÓN Y AUTORIZACIÓN (USO EXCLUSIVO DE SISTEMAS Y GERENCIA)");
+    yt = fila(25); t("Disponibilidad:", X + 6, yt); casillas([["HAY EN STOCK", s.disponibilidad === "STOCK"], ["HAY QUE COMPRAR", s.disponibilidad === "COMPRA"]], 125, yt);
+    yt = fila(25); t("Decisión:", X + 6, yt); casillas([["AUTORIZADO", si], ["NO AUTORIZADO", no]], 125, yt);
+    dato("Observación o motivo:", s.nota, X + 6, F, fila(28));
+    // Las dos firmas, una al lado de la otra
+    const yf = y; fila(128); doc.line(M, yf, M, y);
+    [[X, "RECIBIDO POR IT", HS_TECNICO, s.fecha_revision], [M, "FIRMA DE GERENCIA", HS_GERENTE, s.fecha_autorizacion]].forEach(([x, txt, nombre, fecha]) => {
+        const m = x + W / 4; doc.line(m - 95, yf + 70, m + 95, yf + 70); t(txt, m, yf + 84, B, 10, cen);
+        dato("Nombre:", nombre, x + 12, x + W / 2, yf + 102); dato("Fecha:", fecha || "", x + 12, x + W / 2, yf + 119);
+    });
     t(`Si se autoriza, la entrega se registra en el Acta de Entrega de Equipo (${HS_FORMATO.acta}).`, X + 6, fila(21), N, 9);
     t(`Solicitud N° ${hsNum(s.id)}${s.estado === "ANULADA" ? " — ANULADA" : ""}`, F, y + 12, N, 7.5, { align: "right" });
     doc.save(`REG-B-TIC-001_Solicitud_${hsNum(s.id)}_${s.nombre.replace(/[^A-ZÑÁÉÍÓÚÜ0-9]+/gi, "_")}.pdf`);

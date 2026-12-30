@@ -166,7 +166,8 @@ async function guardarEstado(env, body, forzar) {
 // ==================== SOLICITUDES DE HARDWARE / SOFTWARE (QR por persona) ====================
 const HS_TIPOS = ["ASIGNACIÓN", "PRÉSTAMO", "RENOVACIÓN", "OTRO"];
 const HS_ESTADOS = ["PENDIENTE", "AUTORIZADA", "RECHAZADA", "ENTREGADA", "ANULADA"];
-const HS_MAX_ITEMS = 6;      // filas que tiene el formato impreso
+const HS_MAX_ITEMS = 6;      // el celular permite 3 (las filas del formato); se aceptan hasta 6 por si alguien tiene abierta la página anterior
+const HS_DISP = ["STOCK", "COMPRA"];   // revisión de Sistemas: hay en stock / hay que comprar
 const HS_MAX_POR_DIA = 10;   // solicitudes por persona cada 24 horas
 const hsTexto = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, max);
 const hsFirmaOk = f => typeof f === "string" && f.length < 200000 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(f);
@@ -180,11 +181,20 @@ const hsToken = () => {
 // Fecha de Ecuador (UTC-5)
 const hsHoy = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10).split("-").reverse().join("/");
 
+let hsColumnasListas = false;
 async function hsTablas(env) {
   await env.DB.batch([
     env.DB.prepare("CREATE TABLE IF NOT EXISTS hs_personas (id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL UNIQUE, nombres TEXT, apellidos TEXT, cedula TEXT, alias TEXT, area TEXT, cargo TEXT, activo INTEGER NOT NULL DEFAULT 1, creado_en TEXT)"),
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS hs_solicitudes (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT UNIQUE, persona_id INTEGER, nombre TEXT, area TEXT, fecha TEXT, tipo TEXT, tipo_otro TEXT, items TEXT NOT NULL, firma TEXT, estado TEXT NOT NULL DEFAULT 'PENDIENTE', nota TEXT, fecha_autorizacion TEXT, actualizado_por TEXT, creado_en TEXT)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS hs_solicitudes (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT UNIQUE, persona_id INTEGER, nombre TEXT, area TEXT, fecha TEXT, tipo TEXT, tipo_otro TEXT, items TEXT NOT NULL, firma TEXT, estado TEXT NOT NULL DEFAULT 'PENDIENTE', nota TEXT, fecha_autorizacion TEXT, actualizado_por TEXT, creado_en TEXT, disponibilidad TEXT, fecha_revision TEXT)"),
   ]);
+  if (hsColumnasListas) return;
+  // Bases creadas antes de la Revisión 3 del formato: se agregan las columnas sin tocar los datos
+  const { results } = await env.DB.prepare("SELECT name FROM pragma_table_info('hs_solicitudes')").all(), hay = new Set(results.map(x => x.name));
+  for (const c of ["disponibilidad", "fecha_revision"]) if (!hay.has(c)) {
+    try { await env.DB.prepare(`ALTER TABLE hs_solicitudes ADD COLUMN ${c} TEXT`).run(); }
+    catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }   // otra visita la agregó al mismo tiempo
+  }
+  hsColumnasListas = true;
 }
 
 const hsAlias = v => [...new Set((Array.isArray(v) ? v : []).map(x => hsTexto(x, 120)).filter(Boolean))].slice(0, 40);
@@ -235,7 +245,7 @@ async function rutasHS(req, env, url, p, ses) {
   if (p === "/api/hs/todo" && met === "GET") {
     const conFirmas = url.searchParams.get("firmas") === "1";
     const per = await env.DB.prepare("SELECT * FROM hs_personas ORDER BY nombre").all();
-    const sol = await env.DB.prepare(`SELECT id, uid, persona_id, nombre, area, fecha, tipo, tipo_otro, items, estado, nota, fecha_autorizacion, actualizado_por, creado_en${conFirmas ? ", firma" : ""} FROM hs_solicitudes ORDER BY id DESC`).all();
+    const sol = await env.DB.prepare(`SELECT id, uid, persona_id, nombre, area, fecha, tipo, tipo_otro, items, estado, nota, fecha_autorizacion, actualizado_por, creado_en, disponibilidad, fecha_revision${conFirmas ? ", firma" : ""} FROM hs_solicitudes ORDER BY id DESC`).all();
     return json({ personas: per.results.map(x => ({ ...x, alias: hsLista(x.alias) })), solicitudes: sol.results.map(hsFila) });
   }
   if (p === "/api/hs/personas" && met === "POST") {
@@ -290,6 +300,11 @@ async function rutasHS(req, env, url, p, ses) {
     if (met === "GET") return json(hsFila(s));
     if (met === "PATCH") {
       const b = await req.json();
+      if (b.estado === undefined && b.disponibilidad !== undefined) {   // solo la revisión de Sistemas
+        const d = HS_DISP.includes(b.disponibilidad) ? b.disponibilidad : null;
+        await env.DB.prepare("UPDATE hs_solicitudes SET disponibilidad = ?1, fecha_revision = ?2, actualizado_por = ?3 WHERE id = ?4").bind(d, d ? hsHoy() : null, usuario, s.id).run();
+        return json({ ok: true, disponibilidad: d, fecha_revision: d ? hsHoy() : null });
+      }
       if (!HS_ESTADOS.includes(b.estado)) return json({ error: "Estado no válido." }, 400);
       // La fecha de autorización se pone al autorizar y se conserva al entregar
       const fAut = b.estado === "AUTORIZADA" ? hsHoy() : (b.estado === "ENTREGADA" ? (s.fecha_autorizacion || hsHoy()) : null);
@@ -302,7 +317,7 @@ async function rutasHS(req, env, url, p, ses) {
     // Agrega o actualiza lo que viene en el respaldo; no borra lo que ya está
     const b = await req.json(), stmts = [];
     const COL_P = ["id", "token", "nombre", "nombres", "apellidos", "cedula", "alias", "area", "cargo", "activo", "creado_en"];
-    const COL_S = ["id", "uid", "persona_id", "nombre", "area", "fecha", "tipo", "tipo_otro", "items", "firma", "estado", "nota", "fecha_autorizacion", "actualizado_por", "creado_en"];
+    const COL_S = ["id", "uid", "persona_id", "nombre", "area", "fecha", "tipo", "tipo_otro", "items", "firma", "estado", "nota", "fecha_autorizacion", "actualizado_por", "creado_en", "disponibilidad", "fecha_revision"];
     const poner = (tabla, cols, x) => stmts.push(env.DB.prepare(`INSERT OR REPLACE INTO ${tabla} (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})`)
       .bind(...cols.map(c => c === "items" || c === "alias" ? JSON.stringify(x[c] || []) : (x[c] ?? null))));
     (Array.isArray(b.personas) ? b.personas : []).filter(x => x && x.id && x.token && x.nombre).forEach(x => poner("hs_personas", COL_P, x));
