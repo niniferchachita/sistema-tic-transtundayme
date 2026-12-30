@@ -195,7 +195,7 @@ async function hsPdfSolicitud() {
     // Encabezado
     doc.rect(X, y, W, 66); doc.line(146, y, 146, y + 66); doc.line(443, y, 443, y + 66);
     hsPonerLogo(doc, logo, X + 4, y + 4, 101, 58);
-    t("FORMATO SOLICITUD DE", 294.5, y + 30, B, 13, cen); t("HARDWARE/SOFTWARE", 294.5, y + 46, B, 13, cen);
+    t("SOLICITUD DE HARDWARE/SOFTWARE", 294.5, y + 37.5, B, 13, cen);
     [`CÓDIGO: ${HS_FORMATO.codigo}`, `SGCS: ${HS_FORMATO.sgcs}`, `REVISIÓN: ${HS_FORMATO.revision}`, `FECHA: ${HS_FORMATO.fecha}`].forEach((x, i) => t(x, 449, y + 14 + i * 14, B, 8.5));
     y += 66;
     // Solicitud y solicitante
